@@ -74,27 +74,27 @@ export const LowCtx = createContext(false);
 // ------------------------- proportions -------------------------
 export const dims = (look: KidLook) => {
 	const A = !!look.adult;
-	// proportions measured from the Part 3 / Grandma's Games casts: head ~1/5 of the height,
-	// long wide puffy sweater, shoulders twice the head width, hands at the hem, short legs
+	// measured from the Grandma's Games cast picture: head ~1/5 of the height on a visible neck,
+	// long wide puffy sweater, big shoulder balls, thick arms, big ball hands at the hem, thick straight legs
 	return {
-		thigh: A ? 0.34 : 0.255,
-		shin: A ? 0.33 : 0.245,
-		foot: A ? 0.075 : 0.066,
-		legX: A ? 0.105 : 0.097,
-		legR: A ? 0.08 : 0.074,
-		torso: A ? 0.6 : 0.5,
-		torsoW: A ? 0.46 : 0.42,
-		torsoD: A ? 0.31 : 0.28,
-		neck: A ? 0.075 : 0.055,
-		neckR: A ? 0.05 : 0.048,
-		headR: A ? 0.152 : 0.152,
-		shoulderR: A ? 0.13 : 0.12,
-		sw: A ? 0.225 : 0.205,
-		shY: A ? 0.5 : 0.41,
-		upper: A ? 0.25 : 0.2,
-		fore: A ? 0.22 : 0.17,
-		armR: A ? 0.062 : 0.058,
-		hand: A ? 0.088 : 0.082,
+		thigh: A ? 0.36 : 0.27,
+		shin: A ? 0.35 : 0.26,
+		foot: A ? 0.075 : 0.068,
+		legX: A ? 0.11 : 0.1,
+		legR: A ? 0.084 : 0.078,
+		torso: A ? 0.62 : 0.54,
+		torsoW: A ? 0.48 : 0.44,
+		torsoD: A ? 0.32 : 0.29,
+		neck: A ? 0.1 : 0.06,
+		neckR: A ? 0.05 : 0.047,
+		headR: A ? 0.14 : 0.139,
+		shoulderR: A ? 0.14 : 0.13,
+		sw: A ? 0.235 : 0.215,
+		shY: A ? 0.52 : 0.45,
+		upper: A ? 0.25 : 0.21,
+		fore: A ? 0.22 : 0.18,
+		armR: A ? 0.072 : 0.068,
+		hand: A ? 0.092 : 0.088,
 	};
 };
 // head centre above the neck pivot (the pivot sits on top of the torso)
@@ -167,7 +167,7 @@ export const shoulderWorld = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, 
 export const handWorld = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, scale = 1): V3 => {
 	const r = rigOf(look, p);
 	const D = r.D;
-	const arm = (side > 0 ? p.armL : p.armR) ?? [0.05, 0.2];
+	const arm = (side > 0 ? p.armL : p.armR) ?? [0.05, 0.1];
 	const e = (side > 0 ? p.elbowL : p.elbowR) ?? 0.15;
 	let h: V3 = [0, -(D.upper + D.fore * Math.cos(e)), D.fore * Math.sin(e)];
 	h = rotX(h, -arm[0]);
@@ -221,7 +221,7 @@ export const Part: React.FC<PartProps> = ({g, c, ink: w = 0.011, p, r, s, shadow
 	return (
 		<group position={p} rotation={r ? new THREE.Euler(r[0], r[1], r[2], order ?? 'XYZ') : undefined} scale={sc}>
 			<mesh geometry={g} material={mat(c, {hero, flat})} castShadow={shadow && !low && !nocast} receiveShadow={!low} />
-			{w ? <mesh geometry={g} material={ink(w, low ? 1.3 : 2.2, low ? 5 : maxPx ?? 11)} /> : null}
+			{w ? <mesh geometry={g} material={ink(w * 1.9, low ? 2.2 : 3.6, low ? 6 : maxPx ?? 14, '#0c0c10')} /> : null}
 		</group>
 	);
 };
@@ -240,9 +240,10 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 	const low = useContext(LowCtx);
 	const seg = low ? 14 : 26;
 	// Part 3 size: eyeballs ~0.3 of the head radius, set high and close together
-	const er = R * 0.3 * es;
-	const x = side * R * 0.3;
-	const y = R * 0.2;
+	// Grandma's Games size: eyeballs ~0.28 of the head radius, close together, just above the middle
+	const er = R * 0.28 * es;
+	const x = side * R * 0.29;
+	const y = R * 0.1;
 	const z = surfZ(R, x, y) - er * 0.55;
 	// upper lid angle: -1.35 wide open .. 1.3 shut. Worried brows drop the lid a little; squeeze shuts hard
 	// upper lid rim sits at elevation -lidA, lower lid rim at lowB; shut = both meet below centre (lash line)
@@ -291,7 +292,7 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string}> = ({R, p, skin}) =>
 	const talk = clamp01(p.talk ?? 0);
 	let m = p.mouth ?? 'line';
 	if (talk > 0.08 && (m === 'line' || m === 'frown' || m === 'smile')) m = 'o';
-	const y = -R * 0.47;
+	const y = -R * 0.5;
 	const z = surfZ(R, 0, y) + R * 0.005;
 	const dark = '#4a1418';
 	const lip = shade(skin, 0.62);
@@ -345,7 +346,7 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 	if (st === 'spiky' || st === 'short')
 		return (
 			<group>
-				{helmet(0.6)}
+				{helmet(0.46)}
 				{/* a little top knot at the crown */}
 				<Part g={G.sphere(R * 0.2, 16)} c={c} p={[0, R * 1.02, -R * 0.42]} ink={W * 0.8} />
 				{st === 'spiky'
@@ -353,11 +354,11 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 					: null}
 			</group>
 		);
-	if (st === 'buzz') return helmet(0.75, 1.045);
+	if (st === 'buzz') return helmet(0.56, 1.045);
 	if (st === 'bob')
 		return (
 			<group>
-				{helmet(0.62)}
+				{helmet(0.48)}
 				{/* bob sides down to the jaw */}
 				{[1, -1].map((sd) => (
 					<Part key={sd} g={G.sphere(R * 0.46, 18)} c={c} p={[sd * R * 0.9, -R * 0.2, -R * 0.12]} s={[0.42, 1.05, 0.95]} ink={W * 0.85} />
@@ -368,7 +369,7 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 	if (st === 'long')
 		return (
 			<group>
-				{helmet(0.6)}
+				{helmet(0.46)}
 				{/* a ponytail from a bun at the back of the crown, hanging down the back */}
 				<Part g={G.sphere(R * 0.3, 18)} c={c} p={[0, R * 0.78, -R * 0.78]} ink={W * 0.85} />
 				<Part g={G.capsule(R * 0.26, R * 0.9, 12)} c={c2} p={[0, R * 0.05, -R * 1.04]} r={[0.12, 0, 0]} s={[1.25, 1, 0.55]} ink={W * 0.85} />
@@ -378,7 +379,7 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 		const old = st === 'oldbun';
 		return (
 			<group>
-				{helmet(old ? 0.68 : 0.6)}
+				{helmet(old ? 0.56 : 0.46)}
 				<Part g={G.sphere(R * (old ? 0.36 : 0.34), 20)} c={old ? c : c} p={old ? [0, R * 1.18, -R * 0.12] : [0, R * 1.05, -R * 0.42]} ink={W * 0.9} />
 				{old ? <Part g={G.torus(R * 0.26, R * 0.045, Math.PI * 2, 18)} c={c2} p={[0, R * 1.0, -R * 0.1]} r={[Math.PI / 2, 0, 0]} ink={false} /> : null}
 			</group>
@@ -394,7 +395,7 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 		pts.push([0, R * 0.98, 0], [R * 0.42, R * 0.88, R * 0.25], [-R * 0.42, R * 0.88, R * 0.25], [0, R * 0.85, -R * 0.45]);
 		return (
 			<group>
-				{helmet(0.62)}
+				{helmet(0.48)}
 				{pts.map((q, i) => (
 					<Part key={i} g={G.sphere(R * 0.27, low ? 8 : 13)} c={i % 3 ? c : c2} p={q} ink={W * 0.7} />
 				))}
@@ -412,7 +413,7 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 			</group>
 		);
 	}
-	return helmet(0.6);
+	return helmet(0.46);
 };
 const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	const low = useContext(LowCtx);
@@ -438,14 +439,14 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 				</group>
 			))}
 			{/* big round nose */}
-			<Part g={G.sphere(R * 0.17, 16)} c={mix(skin, '#f08a7a', 0.12)} p={[0, -R * 0.12, surfZ(R, 0, -R * 0.12) + R * (look.glasses ? 0.07 : 0.03)]} s={[1, 0.92, 0.95]} ink={R * 0.05} shadow={false} />
+			<Part g={G.sphere(R * 0.13, 16)} c={mix(skin, '#f08a7a', 0.1)} p={[0, -R * 0.2, surfZ(R, 0, -R * 0.2) + R * (look.glasses ? 0.06 : 0.02)]} s={[1, 0.92, 0.95]} ink={R * 0.05} shadow={false} />
 			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} />
 			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} />
 			{/* thick brows above the eyeballs: inner ends lift when worried, drop when angry */}
 			{[1, -1].map((sd) => {
-				const bx = sd * R * 0.32;
-				const by = R * (0.6 + 0.05 * Math.max(0, brow) - 0.06 * sq);
-				return <Part key={'b' + sd} g={G.capsule(R * 0.06, R * 0.28, 8)} c={bc} ink={R * 0.025} p={[bx, by, surfZ(R, bx, by) + R * 0.1]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
+				const bx = sd * R * 0.3;
+				const by = R * (0.5 + 0.05 * Math.max(0, brow) - 0.06 * sq);
+				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={R * 0.015} p={[bx, by, surfZ(R, bx, by) + R * 0.1]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
 			})}
 			<Mouth R={R} p={p} skin={skin} />
 			{look.blush && !low
@@ -471,8 +472,8 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			{look.glasses ? (
 				<group>
 					{[1, -1].map((sd) => {
-						const gx = sd * R * 0.31;
-						const gy = R * 0.21;
+						const gx = sd * R * 0.3;
+						const gy = R * 0.11;
 						return <Part key={sd} g={G.torus(R * 0.34 * es, R * 0.032, Math.PI * 2, 32)} c={look.glasses!} p={[gx, gy, surfZ(R, gx, gy) + R * 0.05]} ink={R * 0.03} shadow={false} />;
 					})}
 				</group>
@@ -489,38 +490,18 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 		</group>
 	);
 };
-// a ball hand: round palm + fat sausage fingers that curl from open (1) into a round fist (0)
-const Hand: React.FC<{look: KidLook; side: 1 | -1; open: number}> = ({look, side, open}) => {
+// a plain ball hand, like the Grandma's Games / Part 3 cast (no fingers)
+const Hand: React.FC<{look: KidLook; side: 1 | -1; open: number}> = ({look}) => {
 	const low = useContext(LowCtx);
 	const D = dims(look);
 	const h = D.hand;
 	const c = look.gloves ?? look.skin;
-	const o = clamp01(open);
-	const curl = (1 - o) * 1.75;
-	const W = h * 0.075;
-	return (
-		<group>
-			<Part g={G.sphere(h * 0.68, low ? 12 : 20)} c={c} p={[0, -h * 0.55, 0]} s={[0.88, 0.96, 0.96]} ink={W} />
-			{low ? null : (
-				[-0.36, -0.12, 0.12, 0.36].map((zz, i) => (
-					<group key={i} position={[side * -h * 0.02, -h * 0.88, zz * h]}>
-						<group rotation={[0, 0, -side * curl]}>
-							<Part g={G.capsule(h * 0.15, h * (i === 0 || i === 3 ? 0.26 : 0.34), 8)} c={c} p={[0, -h * 0.2, 0]} ink={W * 0.8} shadow={false} />
-						</group>
-					</group>
-				))
-			)}
-			{/* thumb (toward the front, +z) */}
-			<group position={[side * -h * 0.06, -h * 0.42, h * 0.42]} rotation={[0.6 + curl * 0.25, 0, side * 0.45]}>
-				<Part g={G.capsule(h * 0.16, h * 0.26, 8)} c={c} p={[0, -h * 0.16, 0]} ink={W * 0.8} shadow={false} />
-			</group>
-		</group>
-	);
+	return <Part g={G.sphere(h, low ? 12 : 22)} c={c} p={[0, -h * 0.85, 0]} ink={h * 0.09} />;
 };
 const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side}) => {
 	const D = dims(look);
 	const low = useContext(LowCtx);
-	const arm = (side > 0 ? p.armL : p.armR) ?? [0.05, 0.2];
+	const arm = (side > 0 ? p.armL : p.armR) ?? [0.05, 0.1];
 	const e = (side > 0 ? p.elbowL : p.elbowR) ?? 0.15;
 	const tw = (side > 0 ? p.twistL : p.twistR) ?? 0;
 	const open = (side > 0 ? p.openL : p.openR) ?? 0.35;

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {Kid, HeroCtx, armIK, KidPose} from './Kid';
 import {LEO, MIA, AVA, OWEN, STILLWELL, extraLook} from './cast';
 import {Street, StopSign, Rain} from './street';
-import {GREY, INK_FOCAL} from './toon';
+import {GREY, INK_FOCAL, INK_RES} from './toon';
 import {Lens} from './post';
 import {V3} from './kit';
 import {useFonts} from './fonts';
@@ -21,6 +21,7 @@ const Cam: React.FC<{pos: V3; tgt: V3; fov: number}> = ({pos, tgt, fov}) => {
 	c.far = 90;
 	c.updateProjectionMatrix();
 	INK_FOCAL.value = 1920 / (2 * Math.tan((fov * Math.PI) / 360));
+	INK_RES.value.set(1080, 1920);
 	return null;
 };
 const POS: Record<string, V3> = {LEO: [0, 0, 0], MIA: [0.85, 0, -0.3], AVA: [1.7, 0, -0.6], OWEN: [-0.85, 0, -0.3], STILL: [2.8, 0, 0.2]};

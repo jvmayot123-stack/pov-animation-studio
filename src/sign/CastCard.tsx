@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import {Kid, HeroCtx, armIK, KidPose, KidLook} from './Kid';
 import {LEO, MIA, AVA, OWEN, STILLWELL} from './cast';
 import {Street, StopSign} from './street';
-import {INK_FOCAL} from './toon';
+import {INK_FOCAL, INK_RES} from './toon';
 import {Lens} from './post';
 import {V3} from './kit';
 import {useFonts} from './fonts';
 
-const Cam: React.FC<{pos: V3; tgt: V3; fov: number; w: number; h: number}> = ({pos, tgt, fov, h}) => {
+const Cam: React.FC<{pos: V3; tgt: V3; fov: number; w: number; h: number}> = ({pos, tgt, fov, w, h}) => {
 	const {camera} = useThree();
 	const c = camera as THREE.PerspectiveCamera;
 	c.position.set(...pos);
@@ -21,6 +21,7 @@ const Cam: React.FC<{pos: V3; tgt: V3; fov: number; w: number; h: number}> = ({p
 	c.far = 120;
 	c.updateProjectionMatrix();
 	INK_FOCAL.value = h / (2 * Math.tan((fov * Math.PI) / 360));
+	INK_RES.value.set(w, h);
 	return null;
 };
 const CARDS: {name: string; sub: string; voice: string; red?: boolean}[] = [
@@ -36,10 +37,10 @@ export const CastCard: React.FC = () => {
 	const looks: KidLook[] = [LEO, MIA, AVA, OWEN, STILLWELL];
 	const z = -4.6;
 	const poses: KidPose[] = [
-		{mouth: 'line', headYaw: 0.15, openL: 0.3, openR: 0.3},
-		{mouth: 'smile', headYaw: 0.05, brow: 0.3},
-		{mouth: 'line', headYaw: -0.08},
-		{mouth: 'o', talk: 0.4, brow: 0.6, pupil: [0.3, 0.2]},
+		{mouth: 'line', headYaw: 0.1, armL: [0.3, 0.1], elbowL: 1.55},
+		{mouth: 'smile', headYaw: 0.05, brow: 0.3, armL: [0.25, 0.1], elbowL: 1.6, armR: [0.25, 0.1], elbowR: 1.6},
+		{mouth: 'line', headYaw: -0.08, armL: [0.3, 0.1], elbowL: 1.5},
+		{mouth: 'smile', brow: 0.3, armL: [0.3, 0.1], elbowL: 1.55},
 		{mouth: 'grin', grin: 1, rotY: -0.12},
 	];
 	const swPos: V3 = [xs[4], 0.14, z];
@@ -52,7 +53,7 @@ export const CastCard: React.FC = () => {
 				<fog attach="fog" args={['#aab5c2', 18, 80]} />
 				<ambientLight color="#c9d2e0" intensity={0.32} />
 				<hemisphereLight args={['#dfe6f0', '#5a5048', 0.55]} />
-				<directionalLight position={[-3, 7, 4]} color="#ffefd8" intensity={1.65} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-bias={-0.0004} shadow-normalBias={0.025} />
+				<directionalLight position={[-1.2, 7, 6]} color="#ffefd8" intensity={1.65} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-bias={-0.0004} shadow-normalBias={0.025} />
 				<Street t={0} />
 				<HeroCtx.Provider value>
 					{looks.map((l, i) => (

@@ -8,7 +8,9 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 // ---------------------------------------------------------------------------
 export const GREY = {value: 0};
 export const INK_FOCAL = {value: 1920 / (2 * Math.tan((50 * Math.PI) / 360))}; // css px per world unit at depth 1
-const RES = {value: new THREE.Vector2(1080, 1920)};
+// canvas size in css px: set it per composition (vertical Shorts 1080x1920, cast card 1920x1080)
+export const INK_RES = {value: new THREE.Vector2(1080, 1920)};
+const RES = INK_RES;
 
 let gradTex: THREE.DataTexture | null = null;
 // soft two-tone ramp (lit side / shadow side with a soft terminator), like the long-form look
