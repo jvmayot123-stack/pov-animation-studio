@@ -31,7 +31,7 @@ const cu = (k: string, h: number, dx: number): {pos: V3; tgt: V3; fov: number} =
 	const p = POS[k];
 	return {pos: [p[0] + dx, h - 0.1, p[2] + 1.55], tgt: [p[0] + dx * 0.25, h - 0.3, p[2]], fov: 42};
 };
-const SHOTS: {pos: V3; tgt: V3; fov: number}[] = [cu('LEO', KH, 0.18), cu('OWEN', KH, -0.22), cu('AVA', KH, 0.2), cu('MIA', KH, -0.15), cu('STILL', AH, 0.12), {pos: [0.9, 1.3, 4.6], tgt: [0.9, 0.95, -0.2], fov: 48}];
+const SHOTS: {pos: V3; tgt: V3; fov: number}[] = [cu('LEO', KH, 0.18), cu('OWEN', KH, -0.22), cu('AVA', KH, 0.2), cu('MIA', KH, -0.15), cu('STILL', AH + 0.14, 0.12), {pos: [0.9, 1.3, 4.6], tgt: [0.9, 0.95, -0.2], fov: 48}];
 export const LookDev: React.FC = () => {
 	useFonts();
 	const f = useCurrentFrame();
