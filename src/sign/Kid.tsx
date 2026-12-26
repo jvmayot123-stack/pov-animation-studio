@@ -92,7 +92,7 @@ export const dims = (look: KidLook) => {
 		torsoD: 0.25 * k,
 		neck: 0.07 * k,
 		neckR: 0.044 * k,
-		headR: 0.116 * k,
+		headR: 0.11 * k,
 		shoulderR: 0.083 * k,
 		sw: 0.25 * k,
 		shY: 0.42 * k,
@@ -237,14 +237,14 @@ export const shade = (c: string, k: number) => {
 };
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 // Grandma's Games head: as wide as it is tall, widest at the cheeks, a broad round chin
-export const HX = 1.0;
-export const HY = 1.03;
+export const HX = 0.9;
+export const HY = 1.05;
 export const HZ = 0.95;
 const CHIN = 0.95; // lower half a little flatter
 // width factor by normalised height (1 at the crown, ~1.07 at the cheeks and jaw)
 const cheekW = (yn: number) => {
-	const t = clamp01((0.35 - yn) / 0.75);
-	return 1 + 0.035 * t * t * (3 - 2 * t);
+	const t = clamp01((-yn - 0.15) / 0.85);
+	return 1 - 0.07 * t * t * (3 - 2 * t);
 };
 const yNorm = (R: number, y: number) => (y >= 0 ? y / (HY * R) : y / (HY * CHIN * R));
 const headGeo = (R: number, seg: number) =>
@@ -302,15 +302,15 @@ const surfZ = (R: number, x: number, y: number) => {
 
 // ------------------------- face -------------------------
 // big white eyeballs that stick out of the face, small black pupils, skin eyelids that roll down over them
-const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; sp?: number}> = ({side, R, skin, open, sq, pupil, es, brow, sp = 1}) => {
+const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; ex: number; ey: number; pupilK: number; inset: number}> = ({side, R, skin, open, sq, pupil, es, brow, ex, ey, pupilK, inset}) => {
 	const low = useContext(LowCtx);
 	const seg = low ? 14 : 26;
 	// Part 3 size: eyeballs ~0.3 of the head radius, set high and close together
 	// Grandma's Games size: eyeballs ~0.28 of the head radius, close together, just above the middle
-	const er = R * 0.3 * es;
-	const x = side * R * 0.35 * sp;
-	const y = R * 0.2;
-	const z = surfZ(R, x, y) - er * 0.55;
+	const er = R * 0.32 * es;
+	const x = side * R * ex;
+	const y = R * ey;
+	const z = surfZ(R, x, y) - er * inset;
 	// upper lid angle: -1.35 wide open .. 1.3 shut. Worried brows drop the lid a little; squeeze shuts hard
 	// upper lid rim sits at elevation -lidA, lower lid rim at lowB; shut = both meet below centre (lash line)
 	const shut = 1 - clamp01(open);
@@ -321,14 +321,13 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 	const pdir: V3 = [pupil[0] * 0.42, pupil[1] * 0.42 + 0.02, 1];
 	const pl = Math.hypot(...pdir);
 	const pd: V3 = [pdir[0] / pl, pdir[1] / pl, pdir[2] / pl];
-	const pr = er * 0.38;
+	const pr = er * pupilK;
 	return (
 		<group position={[x, y, z]}>
-			<Part g={G.sphere(er, seg)} c="#fbfbf8" s={[1, 1.04, 0.9]} ink={R * 0.055} shadow={false} flat />
+			<Part g={G.sphere(er, seg)} c="#ffffff" s={[1, 1.04, 0.9]} ink={R * 0.05} shadow={false} />
 			{open > 0.12 ? (
 				<>
 					<Part g={G.sphere(pr, low ? 10 : 16)} c="#0d0e12" ink={false} p={[pd[0] * er * 0.9, pd[1] * er * 0.94, pd[2] * er * 0.81]} s={[1, 1.08, 0.45]} shadow={false} />
-					{!low ? <Part g={G.sphere(pr * 0.3, 8)} c="#ffffff" ink={false} p={[pd[0] * er * 0.9 + pr * 0.35, pd[1] * er * 0.94 + pr * 0.4, pd[2] * er * 0.86]} shadow={false} /> : null}
 				</>
 			) : null}
 			{/* upper lid: a skin dome that rolls over the eyeball; its open rim reads as the lash line */}
@@ -355,11 +354,11 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 		</group>
 	);
 };
-const Mouth: React.FC<{R: number; p: KidPose; skin: string}> = ({R, p, skin}) => {
+const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, p, skin, my}) => {
 	const talk = clamp01(p.talk ?? 0);
 	let m = p.mouth ?? 'line';
 	if (talk > 0.08 && (m === 'line' || m === 'frown' || m === 'smile')) m = 'o';
-	const y = -R * 0.5;
+	const y = R * my;
 	const z = surfZ(R, 0, y) + R * 0.005;
 	const dark = '#4a1418';
 	const lip = shade(skin, 0.62);
@@ -372,15 +371,15 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string}> = ({R, p, skin}) =>
 		// the Part 3 crossing-guard grin: a thin, wide crescent smile — dark red lips, a white band of
 		// top teeth, a pink tongue when it opens (no cheek lines, no separate teeth)
 		const op = clamp01(Math.max(talk, 0.15 * clamp01(p.grin ?? 1)));
-		const w = R * (0.44 + 0.05 * clamp01(p.grin ?? 1));
+		const w = R * (0.4 + 0.04 * clamp01(p.grin ?? 1));
 		const s1 = R * 0.05;
-		const s2 = s1 + R * (0.21 + 0.14 * op);
+		const s2 = s1 + R * (0.15 + 0.13 * op);
 		const yy = y + R * 0.13;
 		return (
 			<group>
 				<Part g={crescent(w, s1, s2, R, yy, R * 0.008)} c="#7a1f27" ink={false} shadow={false} />
 				<Part g={crescent(w * 0.92, s1 * 0.96 + R * 0.008, s2 - R * 0.018, R, yy, R * 0.012)} c="#2e0a0e" ink={false} shadow={false} />
-				<Part g={crescent(w * 0.88, s1 + R * 0.012, s1 + R * (0.12 + 0.03 * op), R, yy, R * 0.016)} c="#ffffff" ink={false} shadow={false} />
+				<Part g={crescent(w * 0.88, s1 + R * 0.012, s1 + R * (0.09 + 0.03 * op), R, yy, R * 0.016)} c="#ffffff" ink={false} shadow={false} />
 				{op > 0.35 ? <Part g={crescent(w * 0.5, s2 - R * (0.04 + 0.08 * op), s2 - R * 0.025, R, yy, R * 0.016)} c="#e0707e" ink={false} shadow={false} /> : null}
 			</group>
 		);
@@ -521,27 +520,35 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	const bc = look.brows ?? shade(look.old ? '#9a9aa4' : look.hair, 0.78);
 	const tears = clamp01(p.tears ?? 0);
 	const skin = look.skin;
+	// Part 3 face layout. Kids: big eyes high up at the fringe, almost touching, a small chin under the
+	// mouth. Ms. Stillwell: eyes in the middle of the face, glasses rings overlapping, a thin grin low down
+	const S = !!look.bigEyes;
+	const ex = S ? 0.325 : 0.36;
+	const ey = S ? 0.1 : 0.27;
+	const noseY = R * (S ? -0.17 : -0.15);
+	const earY = R * (S ? 0.0 : -0.04);
+	const earX = R * HX * cheekW(yNorm(R, earY));
 	return (
 		<group>
 			<Part g={headGeo(R, low ? 20 : 40)} c={skin} ink={R * 0.075} />
 			{/* ears */}
 			{[1, -1].map((sd) => (
 				<group key={'e' + sd}>
-					<Part g={G.sphere(R * 0.22, 16)} c={skin} p={[sd * (R * HX * cheekW(yNorm(R, -R * 0.14)) + R * 0.05), -R * 0.14, -R * 0.05]} s={[0.6, 1, 0.75]} r={[0, sd * 0.35, 0]} ink={R * 0.045} />
-					<Part g={G.sphere(R * 0.1, 10)} c={shade(skin, 0.82)} p={[sd * (R * HX * cheekW(yNorm(R, -R * 0.14)) + R * 0.1), -R * 0.14, -R * 0.02]} s={[0.4, 1, 0.7]} ink={false} shadow={false} />
+					<Part g={G.sphere(R * 0.19, 16)} c={skin} p={[sd * (earX + R * 0.01), earY, -R * 0.05]} s={[0.55, 1, 0.75]} r={[0, sd * 0.35, 0]} ink={R * 0.04} />
+					<Part g={G.sphere(R * 0.1, 10)} c={shade(skin, 0.82)} p={[sd * (earX + R * 0.055), earY, -R * 0.02]} s={[0.4, 1, 0.7]} ink={false} shadow={false} />
 				</group>
 			))}
 			{/* big round nose */}
-			<Part g={G.sphere(R * 0.155, 18)} c={mix(skin, '#f08a7a', 0.08)} p={[0, -R * 0.19, surfZ(R, 0, -R * 0.19) - R * 0.02 + R * (look.glasses ? 0.04 : 0)]} s={[1, 0.95, 0.62]} ink={R * 0.018} shadow={false} />
-			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} sp={look.bigEyes ? 1.17 : 1} />
-			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} sp={look.bigEyes ? 1.17 : 1} />
+			<Part g={G.sphere(R * 0.12, 18)} c={mix(skin, '#f08a7a', 0.06)} p={[0, noseY, surfZ(R, 0, noseY) - R * 0.03 + R * (look.glasses ? 0.04 : 0)]} s={[1, 0.95, 0.55]} ink={R * 0.012} shadow={false} />
+			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.38} />
+			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.38} />
 			{/* thick brows above the eyeballs: inner ends lift when worried, drop when angry */}
 			{[1, -1].map((sd) => {
-				const bx = sd * R * 0.35;
-				const by = R * (0.64 + 0.05 * Math.max(0, brow) - 0.06 * sq);
-				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={R * 0.015} p={[bx, by, surfZ(R, bx, by) + R * 0.1]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
+				const bx = sd * R * ex;
+				const by = R * (ey + 0.4 + 0.05 * Math.max(0, brow) - 0.06 * sq);
+				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={S ? false : R * 0.015} flat={S} p={[bx, by, surfZ(R, bx, by) + R * 0.1]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
 			})}
-			<Mouth R={R} p={p} skin={skin} />
+			<Mouth R={R} p={p} skin={skin} my={S ? -0.49 : -0.44} />
 			{look.blush && !low
 				? [1, -1].map((sd) => <Part key={'c' + sd} g={G.sphere(R * 0.14, 12)} c={mix(skin, '#ff7d8a', 0.35)} ink={false} p={[sd * R * 0.56, -R * 0.3, surfZ(R, sd * R * 0.56, -R * 0.3) - R * 0.02]} s={[1, 0.65, 0.35]} shadow={false} />)
 				: null}
@@ -565,9 +572,9 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			{look.glasses ? (
 				<group>
 					{[1, -1].map((sd) => {
-						const gx = sd * R * 0.35 * (look.bigEyes ? 1.17 : 1);
-						const gy = R * 0.2;
-						return <Part key={sd} g={G.torus(R * (look.bigEyes ? 0.4 : 0.39 * es), R * (look.bigEyes ? 0.05 : 0.034), Math.PI * 2, 32)} c={look.glasses!} p={[gx, gy, surfZ(R, gx, gy) + R * 0.05]} ink={look.bigEyes ? false : R * 0.03} shadow={false} />;
+						const gx = sd * R * ex;
+						const gy = R * ey;
+						return <Part key={sd} g={G.torus(R * (S ? 0.37 : 0.38 * es), R * (S ? 0.055 : 0.034), Math.PI * 2, 32)} c={look.glasses!} p={[gx, gy, surfZ(R, gx, gy) + R * 0.05]} ink={look.bigEyes ? false : R * 0.03} shadow={false} />;
 					})}
 				</group>
 			) : null}
