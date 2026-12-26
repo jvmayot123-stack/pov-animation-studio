@@ -92,7 +92,7 @@ export const dims = (look: KidLook) => {
 		torsoD: 0.25 * k,
 		neck: 0.07 * k,
 		neckR: 0.044 * k,
-		headR: 0.132 * k,
+		headR: 0.126 * k,
 		shoulderR: 0.083 * k,
 		sw: 0.25 * k,
 		shY: 0.42 * k,
@@ -238,13 +238,13 @@ export const shade = (c: string, k: number) => {
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 // Grandma's Games head: as wide as it is tall, widest at the cheeks, a broad round chin
 export const HX = 1.0;
-export const HY = 1.0;
+export const HY = 1.03;
 export const HZ = 0.95;
 const CHIN = 0.95; // lower half a little flatter
 // width factor by normalised height (1 at the crown, ~1.07 at the cheeks and jaw)
 const cheekW = (yn: number) => {
 	const t = clamp01((0.35 - yn) / 0.75);
-	return 1 + 0.07 * t * t * (3 - 2 * t);
+	return 1 + 0.035 * t * t * (3 - 2 * t);
 };
 const yNorm = (R: number, y: number) => (y >= 0 ? y / (HY * R) : y / (HY * CHIN * R));
 const headGeo = (R: number, seg: number) =>
@@ -527,8 +527,8 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			{/* ears */}
 			{[1, -1].map((sd) => (
 				<group key={'e' + sd}>
-					<Part g={G.sphere(R * 0.2, 14)} c={skin} p={[sd * R * HX * cheekW(-0.13) * 0.96, -R * 0.13, -R * 0.06]} s={[0.5, 1, 0.78]} ink={R * 0.04} />
-					<Part g={G.sphere(R * 0.1, 10)} c={shade(skin, 0.82)} p={[sd * R * HX * cheekW(-0.13) * 1.03, -R * 0.13, -R * 0.04]} s={[0.4, 1, 0.7]} ink={false} shadow={false} />
+					<Part g={G.sphere(R * 0.22, 16)} c={skin} p={[sd * (R * HX * cheekW(yNorm(R, -R * 0.14)) + R * 0.05), -R * 0.14, -R * 0.05]} s={[0.6, 1, 0.75]} r={[0, sd * 0.35, 0]} ink={R * 0.045} />
+					<Part g={G.sphere(R * 0.1, 10)} c={shade(skin, 0.82)} p={[sd * (R * HX * cheekW(yNorm(R, -R * 0.14)) + R * 0.1), -R * 0.14, -R * 0.02]} s={[0.4, 1, 0.7]} ink={false} shadow={false} />
 				</group>
 			))}
 			{/* big round nose */}
