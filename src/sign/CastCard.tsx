@@ -37,10 +37,10 @@ export const CastCard: React.FC = () => {
 	const looks: KidLook[] = [LEO, MIA, AVA, OWEN, STILLWELL];
 	const z = -4.6;
 	const poses: KidPose[] = [
-		{mouth: 'line', headYaw: 0.1, armL: [0.3, 0.1], elbowL: 1.55},
-		{mouth: 'smile', headYaw: 0.05, brow: 0.3, armL: [0.25, 0.1], elbowL: 1.6, armR: [0.25, 0.1], elbowR: 1.6},
-		{mouth: 'line', headYaw: -0.08, armL: [0.3, 0.1], elbowL: 1.5},
-		{mouth: 'smile', brow: 0.3, armL: [0.3, 0.1], elbowL: 1.55},
+		{mouth: 'line', headYaw: 0.1, armL: [0.05, 0.1], elbowL: 1.95},
+		{mouth: 'smile', headYaw: 0.05, brow: 0.3, armL: [0.05, 0.1], elbowL: 1.95, armR: [0.05, 0.1], elbowR: 1.95},
+		{mouth: 'line', headYaw: -0.08, armL: [0.05, 0.1], elbowL: 1.9},
+		{mouth: 'smile', brow: 0.3, armL: [0.05, 0.1], elbowL: 1.95},
 		{mouth: 'grin', grin: 1, rotY: -0.12},
 	];
 	const swPos: V3 = [xs[4], 0.14, z];
