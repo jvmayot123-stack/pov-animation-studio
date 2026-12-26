@@ -2,16 +2,16 @@ import {KidLook} from './Kid';
 import {hash} from './kit';
 
 // the same kids as Parts 1-3, dressed for a rainy afternoon
-export const LEO: KidLook = {blush: true, skin: '#f5d0ae', hair: '#17171c', hairStyle: 'spiky', top: '#2f9a4a', collar: '#257d3b', hood: true, pants: '#c8a77a', shoes: '#d8312c', soles: '#f6f6f2', backpack: '#34466a'};
-export const MIA: KidLook = {blush: true, skin: '#f8d8bc', hair: '#a8522a', hairStyle: 'bob', top: '#1fa3b5', stripe: '#f2f2ee', collar: '#f2f2ee', pants: '#24345e', shoes: '#f2f2f0', soles: '#d9d9d6', backpack: '#ef8fb9', freckles: true};
-export const AVA: KidLook = {skin: '#8a5634', hair: '#141418', hairStyle: 'bun', top: '#ef7a2a', collar: '#d9661c', pants: '#3a5fa8', shoes: '#f2f2f0', backpack: '#7b4bb0', glasses: '#6b3fb5'};
-export const OWEN: KidLook = {skin: '#b07a52', hair: '#1d1612', hairStyle: 'curly', top: '#2856c8', stripe: '#f2f2ee', collar: '#f2f2ee', pants: '#8b8f98', shoes: '#1f2740', soles: '#e8e8e4', backpack: '#d23a2e'};
-export const STILLWELL: KidLook = {skin: '#f0e2d0', hair: '#c9c8d4', brows: '#8d9099', hairStyle: 'oldbun', top: '#f2d21b', collar: '#f2f2ee', pants: '#1f2a44', shoes: '#18181c', gloves: '#f7f7f4', glasses: '#e2bc2a', adult: true, old: true, vest: true, badges: true, whistle: true};
+export const LEO: KidLook = {blush: true, skin: '#f6cfa8', hair: '#17171c', hairStyle: 'short', top: '#2f9a4a', turtle: true, pants: '#c8a77a', shoes: '#d8312c', soles: '#f6f6f2', backpack: '#34466a'};
+export const MIA: KidLook = {blush: true, skin: '#f2b98e', hair: '#a14a22', hairStyle: 'long', brows: '#8a3a1a', top: '#17a3ad', stripe: '#f2f2ee', collar: '#f6efe0', pants: '#24345e', shoes: '#f2f2f0', soles: '#d9d9d6', backpack: '#f08ab8', freckles: true};
+export const AVA: KidLook = {skin: '#7e4b2c', hair: '#141418', hairStyle: 'bun', top: '#f2733f', turtle: true, pants: '#3a5fa8', shoes: '#f2f2f0', backpack: '#7b4bb0', glasses: '#241a22'};
+export const OWEN: KidLook = {skin: '#a8714a', hair: '#141418', hairStyle: 'buzz', top: '#3a5fbf', stripe: '#f4f2ea', collar: '#f6efe0', pants: '#8b8f98', shoes: '#1f2740', soles: '#e8e8e4', backpack: '#d23a2e'};
+export const STILLWELL: KidLook = {skin: '#d9d3ca', hair: '#b9b7b4', brows: '#8f8c88', hairStyle: 'oldbun', top: '#e9d82f', collar: '#f2f2ee', pants: '#1f2236', shoes: '#18181c', gloves: '#f4f4f1', glasses: '#e6c45a', adult: true, old: true, vest: true, badges: true, whistle: true};
 
 // the rest of the school: deterministic variety (no saturated reds: red stays red when the world goes grey)
 const SKINS = ['#f2c9a6', '#e8b48e', '#c98d62', '#a8714a', '#7a4a2e', '#f6d8bf', '#d9a27a', '#8d5a3a'];
 const HAIRS = ['#17171c', '#3a2618', '#6b4226', '#a8522a', '#d6b25e', '#2a1e16', '#14141a'];
-const STYLES: KidLook['hairStyle'][] = ['short', 'bob', 'curly', 'spiky', 'bun', 'puffs', 'long', 'buzz', 'cap'];
+const STYLES: KidLook['hairStyle'][] = ['short', 'bob', 'curly', 'buzz', 'bun', 'puffs', 'long', 'buzz', 'cap', 'short'];
 const TOPS = ['#3c6fd1', '#2e9e8a', '#f0a830', '#7a52c4', '#3aa04c', '#e86fa6', '#4a5a78', '#f2d24a', '#5fb6e8', '#8a6a4a', '#c9d2dc', '#2f4f8f'];
 const PANTS = ['#24345e', '#3a5fa8', '#55585e', '#2a2a30', '#8b8f98', '#6b5a48'];
 const PACKS = ['#2f4f8f', '#7b4bb0', '#2e9e8a', '#f0a830', '#3a3a44', '#e86fa6', '#4a8a4a'];

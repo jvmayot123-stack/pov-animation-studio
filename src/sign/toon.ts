@@ -70,7 +70,7 @@ export const mat = (color: string, o: MatOpt = {}): THREE.Material => {
 
 // ink: inverted hull pushed out along the normal in screen space (px, clamped by a world thickness)
 const inkCache = new Map<string, THREE.ShaderMaterial>();
-export const ink = (w = 0.012, minPx = 1.6, maxPx = 7, color = '#14161c'): THREE.ShaderMaterial => {
+export const ink = (w = 0.012, minPx = 1.6, maxPx = 7, color = '#191b2a'): THREE.ShaderMaterial => {
 	const key = `${w}|${minPx}|${maxPx}|${color}`;
 	const hit = inkCache.get(key);
 	if (hit) return hit;
