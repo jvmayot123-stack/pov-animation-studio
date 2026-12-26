@@ -1,0 +1,5 @@
+node_modules
+build_*
+out
+vo_src
+*.mp4
