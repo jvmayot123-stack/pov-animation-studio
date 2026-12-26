@@ -92,7 +92,7 @@ export const dims = (look: KidLook) => {
 		torsoD: 0.25 * k,
 		neck: 0.07 * k,
 		neckR: 0.044 * k,
-		headR: 0.126 * k,
+		headR: 0.116 * k,
 		shoulderR: 0.083 * k,
 		sw: 0.25 * k,
 		shY: 0.42 * k,
