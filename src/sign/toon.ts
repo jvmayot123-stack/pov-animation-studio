@@ -11,12 +11,21 @@ export const INK_FOCAL = {value: 1920 / (2 * Math.tan((50 * Math.PI) / 360))}; /
 const RES = {value: new THREE.Vector2(1080, 1920)};
 
 let gradTex: THREE.DataTexture | null = null;
+// soft two-tone ramp (lit side / shadow side with a soft terminator), like the long-form look
 const grad = () => {
 	if (gradTex) return gradTex;
-	const d = new Uint8Array([120, 120, 120, 255, 196, 196, 196, 255, 255, 255, 255, 255]);
-	gradTex = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
-	gradTex.minFilter = THREE.NearestFilter;
-	gradTex.magFilter = THREE.NearestFilter;
+	const N = 64;
+	const d = new Uint8Array(N * 4);
+	for (let i = 0; i < N; i++) {
+		const x = i / (N - 1);
+		const t = Math.min(1, Math.max(0, (x - 0.3) / 0.36));
+		const k = 0.6 + 0.4 * (t * t * (3 - 2 * t)) + 0.04 * x;
+		const v = Math.round(Math.min(1, k) * 255);
+		d.set([v, v, v, 255], i * 4);
+	}
+	gradTex = new THREE.DataTexture(d, N, 1, THREE.RGBAFormat);
+	gradTex.minFilter = THREE.LinearFilter;
+	gradTex.magFilter = THREE.LinearFilter;
 	gradTex.generateMipmaps = false;
 	gradTex.needsUpdate = true;
 	return gradTex;
