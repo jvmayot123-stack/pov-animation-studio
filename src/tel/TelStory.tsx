@@ -87,7 +87,8 @@ const hideHud = (t: number) => {
 	return false;
 };
 const Timer: React.FC<{t: number}> = ({t}) => {
-	if (t < tRay + 1 || hideHud(t) || t > T('#end_card')) return null;
+	// gone once Uncle Ray is back (Part 6)
+	if (t < tRay + 1 || hideHud(t) || t > T('#headlights') + 2.0) return null;
 	const a = interpolate(t, [tRay + 1, tRay + 1.5], [0, 1], clamp);
 	const left = Math.max(0, 20 * 60 - (t - tRay));
 	const mm = Math.floor(left / 60);
@@ -305,6 +306,24 @@ const EndCard: React.FC<{t: number}> = ({t}) => {
 		</AbsoluteFill>
 	);
 };
+// Part 6: she bursts into lake water - a white flash fills the room
+const BURST_FLASH = 667.111;
+const WhiteFlash: React.FC<{t: number}> = ({t}) => {
+	const a = interpolate(t, [BURST_FLASH - 0.03, BURST_FLASH + 0.03, BURST_FLASH + 0.2, BURST_FLASH + 0.75], [0, 0.95, 0.8, 0], clamp);
+	return a > 0.004 ? <AbsoluteFill style={{background: '#f4f8ff', opacity: a}} /> : null;
+};
+// "THE NEXT DAY": out to black from the cabin, the caption, then up on Sam's front door
+const NextDay: React.FC<{t: number}> = ({t}) => {
+	const e = ev('next_day');
+	if (!e || t < e.s || t > e.s + 2.2) return null;
+	const b = Math.min(interpolate(t, [e.s, e.s + 0.45], [0, 1], clamp), interpolate(t, [e.s + 1.7, e.s + 2.2], [1, 0], clamp));
+	const txt = Math.min(interpolate(t, [e.s + 0.5, e.s + 0.75], [0, 1], clamp), interpolate(t, [e.s + 1.45, e.s + 1.7], [1, 0], clamp));
+	return (
+		<AbsoluteFill style={{background: '#000', opacity: b, alignItems: 'center', justifyContent: 'center'}}>
+			<div style={{fontFamily: TYPE, fontSize: 96, color: '#f2efe6', letterSpacing: 14, opacity: txt}}>THE NEXT DAY</div>
+		</AbsoluteFill>
+	);
+};
 // the cold open's very first beat: black, then the picture fades up under the whisper
 const OpenFade: React.FC<{t: number}> = ({t}) => {
 	if (t > 0.9) return null;
@@ -358,6 +377,8 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 			<PartCard t={t} />
 			<ChoiceCard t={t} />
 			<YouChose t={t} />
+			<WhiteFlash t={t} />
+			<NextDay t={t} />
 			<EndCard t={t} />
 			{!mute && still === undefined ? <Audio src={staticFile('tel_mix.wav')} /> : null}
 		</AbsoluteFill>

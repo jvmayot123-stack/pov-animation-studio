@@ -11,7 +11,11 @@ import {INK_FOCAL, INK_RES, G, mat} from '../sign/toon';
 import {Cabin, CAB} from './cabin';
 import {Lantern} from './props';
 import {TelLights, Beam} from './lights';
-import {Phone, Torch, Keyhole, UnderDoorLight, Seep, Match, SmallHand, Ripples, dirOf} from './props2';
+import {Phone, Torch, Keyhole, UnderDoorLight, Seep, Match, SmallHand, Ripples, Splash, Steam, dirOf} from './props2';
+import {RoomWater, Puddle, HallPrints, GasCan, Drips} from './p6props';
+import {HouseSet} from './house';
+import {C6_S, C6_T, C6_J, C6_B, C6_P, FB, tHand, tSplashL, tOutM, MILO_TUB} from './b6';
+import {SHOTS6} from './shots6';
 import {frameAt, Frame} from './blocking';
 import {cameraAt, setShots, CamOut} from './camera';
 import {Act, resolveTgt} from './rig';
@@ -25,7 +29,7 @@ import {SHOTS5} from './shots5';
 import {TruckSet} from './truck';
 import {MILO_PHONE_AT, MILO_RING, SEEP_AT} from './b4';
 
-setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4, ...SHOTS5]);
+setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4, ...SHOTS5, ...SHOTS6]);
 
 // =====================================================================
 // One frame of the film: the set, the cast, props in their hands, the light, the lens.
@@ -305,6 +309,29 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 			</>
 		);
 	}
+	// the sting: Sam's house, the next day (summer daylight, the front door open, Mom on the porch)
+	if (f.scene === 'house') {
+		const pp = f.ctx.acts.get('PIP');
+		return (
+			<>
+				<color attach="background" args={['#bcdcf4']} />
+				<fog attach="fog" args={['#dbe8f2', 30, 130]} />
+				<TelLights day={1} />
+				<HouseSet door={f.n('houseDoor')} />
+				<HeroCtx.Provider value>
+					{f.acts.filter((a) => !(c!.pov && a.key === 'SAM')).map(drawKid)}
+					<Lantern p={L.p} on={L.on} light={false} sway={L.sway} />
+					{pp && !pp.hide ? <Drips p={[pp.pos[0], pp.pos[1], pp.pos[2]]} t={t} v={f.n('pipDrip')} hem={0.42} /> : null}
+				</HeroCtx.Provider>
+				<Lens k={c.pov ? 0.06 : 0.03} ca={0.012} vig={0.42 + 0.25 * f.fear} sat={1.02} lift={0.06} exposure={1.1} contrast={0.28} vigColor="#e9dcc4" shadowTint="#5a6a8a" shadowK={0.03} danger={f.n('danger') * 0.5} />
+			</>
+		);
+	}
+	// Part 6: the truck's headlights sweep across the cabin (from the east end of the drive round to the front door)
+	const hk = f.n('head');
+	const hs = f.n('headSweep');
+	const head = hk > 0.01 ? {p: [13 - 7.5 * hs, 0.9, 9.5 - 1.5 * hs] as V3, at: [9.4 - 10.2 * hs, 1.15, 1.0 + 1.6 * hs] as V3, on: hk} : null;
+	const ray = f.ctx.acts.get('RAY');
 	return (
 		<>
 			<color attach="background" args={[camIn ? '#05070c' : '#1a2850']} />
@@ -323,12 +350,14 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 												screen={vidScreen ?? (vid || f.n('scrDim') > 0.5 ? null : screenGlow)}
 				screenK={vidScreen ? 1.6 : 1}
 				dim={vidDark}
+				head={head}
+				ember={f.n('emberK', 1)}
 			/>
 			<Cabin
 				t={t}
 				flash={f.flash}
 				power={f.n('power')}
-				ember={1 - 0.6 * dark}
+				ember={(1 - 0.6 * dark) * f.n('emberK', 1)}
 				doors={{front: f.n('door.front'), back: f.n('door.back'), closet: f.n('door.closet'), bath: f.n('door.bath', 1.25), bed1: f.n('door.bed1'), bed2: f.n('door.bed2')}}
 				frontShake={f.n('frontShake')}
 				photoFall={[0, 1, 2, 3, 4, 5].map((i) => f.n('photo' + i))}
@@ -361,6 +390,15 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 					</group>
 				) : null}
 								<FloorWater v={f.n('floorWater')} t={t} />
+				{/* Part 6: the lake comes up through the floor; her puddle; the splashes; steam off the tub; the prints */}
+				<RoomWater v={f.n('roomWater')} t={t} from={C6_P} rings={[C6_S, C6_T, C6_J, C6_B, C6_P]} />
+				<Puddle p={C6_P} v={f.n('pipPuddle')} />
+				<Splash p={[C6_P[0], 0.03, C6_P[2]]} u={(t - FB + 0.03) / 1.15} n={46} h={1.45} spread={1.0} />
+				<Splash p={[8.62, 0.59, 0.62]} u={(t - tHand + 0.05) / 0.8} n={18} h={0.45} spread={0.3} ds={0.55} cr={0.4} col="#c4d8e4" />
+				<Splash p={[8.76, 0.59, 1.02]} u={(t - tSplashL + 0.02) / 0.85} n={22} h={0.6} spread={0.3} ds={0.55} cr={0.4} col="#c4d8e4" />
+				<Splash p={[MILO_TUB[0], 0.59, MILO_TUB[2]]} u={(t - tOutM + 0.02) / 0.95} n={34} h={0.8} spread={0.4} ds={0.55} cr={0.45} col="#c4d8e4" />
+				<HallPrints n={f.n('hallPrints')} x0={6.55} x1={3.45} z={0.66} />
+				{ray && !ray.hide && f.n('gasCan') > 0.5 ? <GasCan g={gripWorld(ray.look, ray.pos, ray.pose, -1, ray.scale)} yaw={ray.pose.rotY ?? 0} /> : null}
 								{vid ? <LensHand c={c} tIn={tIn} /> : null}
 			</HeroCtx.Provider>
 						{gh > 0.01 ? (

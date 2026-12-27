@@ -725,7 +725,7 @@ const Hallway: React.FC<{bed1: number; bed2: number; bathOpen: number}> = ({bed1
 			<Part g={G.box(0.3, 0.36, 0.02)} c="#5a3a22" p={[5.6, 1.5, z0 + 0.02]} ink={0.004} />
 			<mesh position={[5.6, 1.5, z0 + 0.032]} geometry={G.plane(0.24, 0.3)} material={mat('#e9dfc6')} />
 			{/* bathroom doorway frame at the end */}
-			<Door c={[x1, 0, (CAB.bath.door[0] + CAB.bath.door[1]) / 2]} w={CAB.bath.door[1] - CAB.bath.door[0]} h={2.0} axis="z" open={bathOpen} hinge={-1} swing={-1} />
+			<Door c={[x1, 0, (CAB.bath.door[0] + CAB.bath.door[1]) / 2]} w={CAB.bath.door[1] - CAB.bath.door[0]} h={2.0} axis="z" open={bathOpen * 1.2} hinge={-1} swing={1} />
 			<TPart g={G.box(0.12, H, CAB.bath.door[0] - CAB.bath.z[0] + 0.08)} m={wall} p={[x1, H / 2, (CAB.bath.z[0] + CAB.bath.door[0]) / 2 - 0.04]} ink={false} />
 			<TPart g={G.box(0.12, H, CAB.bath.z[1] - CAB.bath.door[1] + 0.08)} m={wall} p={[x1, H / 2, (CAB.bath.door[1] + CAB.bath.z[1]) / 2 + 0.04]} ink={false} />
 			<TPart g={G.box(0.12, H - 2.0, CAB.bath.door[1] - CAB.bath.door[0])} m={wall} p={[x1, 2.0 + (H - 2.0) / 2, (CAB.bath.door[0] + CAB.bath.door[1]) / 2]} ink={false} />

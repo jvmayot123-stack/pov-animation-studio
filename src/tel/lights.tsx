@@ -24,6 +24,7 @@ export type RigProps = {
 		doorGlow?: number; // lantern light coming in under the closet door (and through the keyhole)
 	dim?: number; // a true blackout (Part 4's phone video): moon, sky fill and window light nearly gone
 	screenK?: number; // a stronger phone-screen glow (the phone lying face up on the boards)
+	head?: Beam | null; // Part 6: Uncle Ray's truck headlights, from outside
 };
 const q = (v: number, n = 40) => Math.round(v * n) / n;
 const Spot: React.FC<{b?: Beam; color: string}> = ({b, color}) => {
@@ -51,7 +52,7 @@ const Spot: React.FC<{b?: Beam; color: string}> = ({b, color}) => {
 		/>
 	);
 };
-export const TelLights: React.FC<RigProps> = ({flash = 0, power = 0, lantern = null, lanternOn = 1, lanternK = 1, ember = 1, beams = [], ext = 0, day = 0, moonK = 1, closet = 0, doorGlow = 0, screen = null, dim = 0, screenK = 1}) => {
+export const TelLights: React.FC<RigProps> = ({flash = 0, power = 0, lantern = null, lanternOn = 1, lanternK = 1, ember = 1, beams = [], ext = 0, day = 0, moonK = 1, closet = 0, doorGlow = 0, screen = null, dim = 0, screenK = 1, head = null}) => {
 	const f = q(flash);
 	const pw = q(power, 20);
 		const night = 1 - day;
@@ -109,6 +110,23 @@ export const TelLights: React.FC<RigProps> = ({flash = 0, power = 0, lantern = n
 			{/* two phone flashlights */}
 			<Spot b={beams[0]} color="#eef4ff" />
 			<Spot b={beams[1]} color="#eef4ff" />
+			{/* the truck's headlights (always present, so the light count never changes) */}
+			<spotLight
+				ref={(l) => {
+					if (l) {
+						const at = head?.at ?? [0, -61, 0];
+						l.target.position.set(at[0], at[1], at[2]);
+						l.target.updateMatrixWorld();
+					}
+				}}
+				position={head?.p ?? [0, -60, 0]}
+				color="#fff1d2"
+				intensity={head ? 55 * q(head.on, 40) : 0}
+				angle={0.32}
+				penumbra={0.55}
+				distance={30}
+				decay={2}
+			/>
 		</>
 	);
 };

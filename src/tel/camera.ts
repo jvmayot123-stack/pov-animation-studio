@@ -17,6 +17,7 @@ export type Shot = {
 	pos2?: V3;
 	tgt?: V3;
 	tgt2?: V3;
+	arc?: boolean; // tgt -> tgt2 swings round the camera (a pan) instead of sliding in a straight line
 	to?: string | V3; // look target (actor key, actor part, or point)
 	who?: string; // cu / ots subject
 	b?: string; // two-shot second actor
@@ -44,6 +45,16 @@ export const samEye = (f: Frame): V3 => {
 	const yaw = (a.pose.rotY ?? 0) + (a.pose.headYaw ?? 0);
 	return addv(h, addv(rotY([0, 0, 0.09], yaw), [0, 0.01, 0]));
 };
+// a pan: the aim swings round p from a to b (yaw, height and distance eased together)
+const arcTgt = (p: V3, a: V3, b: V3, u: number): V3 => {
+	const ya = Math.atan2(a[0] - p[0], a[2] - p[2]);
+	let yb = Math.atan2(b[0] - p[0], b[2] - p[2]);
+	while (yb - ya > Math.PI) yb -= 2 * Math.PI;
+	while (yb - ya < -Math.PI) yb += 2 * Math.PI;
+	const y = ya + (yb - ya) * u;
+	const r = Math.hypot(a[0] - p[0], a[2] - p[2]) * (1 - u) + Math.hypot(b[0] - p[0], b[2] - p[2]) * u;
+	return [p[0] + Math.sin(y) * r, a[1] + (b[1] - a[1]) * u, p[2] + Math.cos(y) * r];
+};
 type Vr = {off: number; dm: number; side: number; zf?: boolean};
 const V0: Vr = {off: 0, dm: 1, side: 1};
 const evalShot = (s: Shot, f: Frame, t0: number, t1: number, vr: Vr = V0): Cam | null => {
@@ -53,7 +64,8 @@ const evalShot = (s: Shot, f: Frame, t0: number, t1: number, vr: Vr = V0): Cam |
 	let c: Cam | null = null;
 	switch (s.k) {
 		case 'cam': {
-			c = {pos: s.pos2 ? lerp3(s.pos!, s.pos2, u) : s.pos!, tgt: s.tgt2 ? lerp3(s.tgt!, s.tgt2, u) : s.tgt!, fov, roll: s.roll};
+			const p = s.pos2 ? lerp3(s.pos!, s.pos2, u) : s.pos!;
+			c = {pos: p, tgt: s.tgt2 ? (s.arc ? arcTgt(p, s.tgt!, s.tgt2, u) : lerp3(s.tgt!, s.tgt2, u)) : s.tgt!, fov, roll: s.roll};
 			break;
 		}
 		case 'look': {

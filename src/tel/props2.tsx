@@ -133,7 +133,7 @@ export const Ripples: React.FC<{p: V3; t: number; n?: number; R?: number; a?: nu
 	</group>
 );
 // a splash: droplets thrown up and falling back (u = 0..1 over its life)
-export const Splash: React.FC<{p: V3; u: number; n?: number; h?: number; spread?: number}> = ({p, u, n = 26, h = 1.1, spread = 0.7}) => {
+export const Splash: React.FC<{p: V3; u: number; n?: number; h?: number; spread?: number; ds?: number; cr?: number; col?: string}> = ({p, u, n = 26, h = 1.1, spread = 0.7, ds = 1, cr = 1, col = '#a9c6d8'}) => {
 	if (u <= 0 || u >= 1) return null;
 	const tt = u * 1.1;
 	return (
@@ -144,11 +144,11 @@ export const Splash: React.FC<{p: V3; u: number; n?: number; h?: number; spread?
 				const up = (0.6 + hash(i * 5.3) * 0.6) * h * 4.2;
 				const y = up * tt - 4.9 * tt * tt;
 				if (y < -0.02) return null;
-				const s = 0.018 + hash(i * 1.3) * 0.025;
-				return <Part key={i} g={G.sphere(s, 8)} c="#a9c6d8" p={[Math.cos(a) * v * tt * 2, y, Math.sin(a) * v * tt * 2]} s={[1, 1.5, 1]} ink={0.002} shadow={false} />;
+				const s = (0.018 + hash(i * 1.3) * 0.025) * ds;
+				return <Part key={i} g={G.sphere(s, 8)} c={col} p={[Math.cos(a) * v * tt * 2, y, Math.sin(a) * v * tt * 2]} s={[1, 1.5, 1]} ink={0.002} shadow={false} />;
 			})}
 			{/* the crown at the surface */}
-			<mesh position={[0, 0.02, 0]} scale={[0.4 + u * 1.2, Math.max(0.01, 0.35 * (1 - u)), 0.4 + u * 1.2]} geometry={G.cyl(0.22, 0.3, 0.3, 24)} material={mat('#9ab8cc', {opacity: q(0.7 * (1 - u), 8)})} />
+			<mesh position={[0, 0.02, 0]} scale={[(0.4 + u * 1.2) * cr, Math.max(0.01, 0.35 * (1 - u)) * Math.sqrt(cr), (0.4 + u * 1.2) * cr]} geometry={G.cyl(0.22, 0.3, 0.3, 24)} material={mat('#9ab8cc', {opacity: q(0.7 * (1 - u), 8)})} />
 		</group>
 	);
 };
@@ -161,9 +161,9 @@ export const Steam: React.FC<{p: V3; u: number; n?: number}> = ({p, u, n = 12}) 
 				const d = clamp01(u * 1.4 - hash(i) * 0.4);
 				if (d <= 0) return null;
 				const a = hash(i * 2.2) * Math.PI * 2;
-				const r = 0.1 + d * 0.35 * hash(i * 4.4);
-				const s = 0.08 + d * 0.22;
-				return <mesh key={i} position={[Math.cos(a) * r, 0.1 + d * (0.9 + hash(i * 6.6) * 0.6), Math.sin(a) * r]} scale={s} geometry={G.sphere(1, 12)} material={mat('#e8eef2', {opacity: q(0.55 * (1 - d), 8)})} />;
+				const r = 0.06 + d * 0.2 * hash(i * 4.4);
+				const s = 0.04 + d * 0.1;
+				return <mesh key={i} position={[Math.cos(a) * r, 0.05 + d * (0.45 + hash(i * 6.6) * 0.35), Math.sin(a) * r]} scale={[s, s * 1.4, s]} geometry={G.sphere(1, 12)} material={mat('#e8eef2', {opacity: q(0.24 * (1 - d) * Math.min(1, d * 4), 8)})} />;
 			})}
 		</group>
 	);
