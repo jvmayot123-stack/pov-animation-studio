@@ -45,7 +45,7 @@ export const BeamCone: React.FC<{p: V3; dir: V3; len?: number; r?: number; a?: n
 	);
 };
 // a phone held up with its flashlight on: the back faces along `dir`
-export const Phone: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; light?: number; screen?: number; dead?: boolean}> = ({p, dir, quat, light = 1, screen = 0.6, dead}) => {
+export const Phone: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; light?: number; screen?: number; dead?: boolean; cone?: number}> = ({p, dir, quat, light = 1, screen = 0.6, dead, cone = 1}) => {
 	const qq = quat ?? aimQuat(dir);
 	const l = dead ? 0 : q(light);
 	return (
@@ -54,12 +54,12 @@ export const Phone: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; light?: n
 			<Part g={G.rbox(0.068, 0.138, 0.009, 0.008, 2)} c="#1c1e24" ink={0.002} />
 			<mesh position={[0, 0, 0.0052]} geometry={G.plane(0.06, 0.128)} material={mat(dead ? '#0c0d10' : '#9cc4ff', {flat: true, emissive: 1, opacity: dead ? 1 : 0.35 + 0.65 * q(screen)})} />
 			<mesh position={[0.018, 0.05, -0.0052]} rotation={[0, Math.PI, 0]} geometry={G.circle(0.006, 10)} material={mat(l > 0 ? '#ffffff' : '#30343a', {flat: true})} />
-			{l > 0 ? <BeamCone p={[0.018, 0.05, -0.006]} dir={[0, 0, -1]} a={l} len={2.2} r={0.5} /> : null}
+			{l > 0 ? <BeamCone p={[0.018, 0.05, -0.006]} dir={[0, 0, -1]} a={l * cone} len={2.2} r={0.5} /> : null}
 		</group>
 	);
 };
 // Uncle Ray's old flashlight (Tessa carries it)
-export const Torch: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; on?: number}> = ({p, dir, quat, on = 1}) => {
+export const Torch: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; on?: number; cone?: number}> = ({p, dir, quat, on = 1, cone = 1}) => {
 	const qq = quat ?? aimQuat(dir);
 	const l = q(on);
 	return (
@@ -67,7 +67,7 @@ export const Torch: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; on?: numb
 			<Part g={G.cyl(0.017, 0.017, 0.15, 12)} c="#2a3a5a" r={[Math.PI / 2, 0, 0]} ink={0.002} sheen />
 			<Part g={G.cyl(0.026, 0.019, 0.045, 14)} c="#8e9aa6" p={[0, 0, -0.09]} r={[Math.PI / 2, 0, 0]} ink={0.002} sheen />
 			<mesh position={[0, 0, -0.1135]} rotation={[0, Math.PI, 0]} geometry={G.circle(0.022, 16)} material={mat(l > 0 ? '#fffbe8' : '#3a3a3a', {flat: true})} />
-			{l > 0 ? <BeamCone p={[0, 0, -0.115]} dir={[0, 0, -1]} a={l} len={2.6} r={0.55} /> : null}
+			{l > 0 ? <BeamCone p={[0, 0, -0.115]} dir={[0, 0, -1]} a={l * cone} len={2.6} r={0.55} /> : null}
 		</group>
 	);
 };
@@ -119,8 +119,8 @@ export const Keyhole: React.FC<{glow: number; eye: number; look?: number; t: num
 export const UnderDoorLight: React.FC<{p: V3; w: number; a: number}> = ({p, w, a}) =>
 	a > 0.02 ? <mesh position={p} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(w, 0.05)} material={mat('#ffb45e', {flat: true, opacity: q(a * 0.85)})} /> : null;
 // black lake water spreading over the floor (a glossy dark puddle)
-export const Seep: React.FC<{p: V3; r: number; sx?: number; rotY?: number}> = ({p, r, sx = 1, rotY = 0}) =>
-	r > 0.01 ? <mesh position={[p[0], p[1] + 0.004, p[2]]} rotation={[-Math.PI / 2, 0, rotY]} scale={[sx, 1, 1]} geometry={G.circle(r, 32)} material={mat('#0a1016', {sheen: true})} /> : null;
+export const Seep: React.FC<{p: V3; r: number; sx?: number; rotY?: number; col?: string}> = ({p, r, sx = 1, rotY = 0, col = '#0a1016'}) =>
+	r > 0.01 ? <mesh position={[p[0], p[1] + 0.004, p[2]]} rotation={[-Math.PI / 2, 0, rotY]} scale={[sx, 1, 1]} geometry={G.circle(r, 32)} material={mat(col, {sheen: true})} /> : null;
 // expanding rings on water (or on the floor that has turned to water)
 export const Ripples: React.FC<{p: V3; t: number; n?: number; R?: number; a?: number}> = ({p, t, n = 4, R = 0.9, a = 1}) => (
 	<group position={p}>

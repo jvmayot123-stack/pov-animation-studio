@@ -4,6 +4,7 @@ import {ThreeCanvas} from '@remotion/three';
 import {TelScene} from './TelScene';
 import {T, plan} from './plan';
 import {num} from './blocking';
+import {KEYHOLE_VIEWS} from './shots4';
 import '@fontsource/fredoka/500.css';
 import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
@@ -191,6 +192,33 @@ const YouChose: React.FC<{t: number}> = ({t}) => {
 	}
 	return null;
 };
+// ---------- looking out through the closet keyhole (Part 4): black all round a keyhole-shaped hole ----------
+const KeyholeMask: React.FC<{t: number}> = ({t}) => {
+	const w = KEYHOLE_VIEWS.find(([a, b]) => t >= a && t < b);
+	if (!w) return null;
+	// the hole breathes very slightly (his eye moving at the hole), never a jump
+	const dx = Math.sin((t - w[0]) * 0.9) * 10;
+	const dy = Math.sin((t - w[0]) * 0.6 + 1) * 6;
+	return (
+		<AbsoluteFill style={{pointerEvents: 'none'}}>
+			<svg width="100%" height="100%" viewBox="0 0 3840 2160" preserveAspectRatio="none">
+				<defs>
+					<filter id="khBlur" x="-20%" y="-20%" width="140%" height="140%">
+						<feGaussianBlur stdDeviation="38" />
+					</filter>
+					<mask id="khMask">
+						<rect x="0" y="0" width="3840" height="2160" fill="#fff" />
+						<g filter="url(#khBlur)" transform={`translate(${1920 + dx} ${1000 + dy})`}>
+							<circle cx="0" cy="-170" r="430" fill="#000" />
+							<path d="M -235 60 L 235 60 L 360 900 L -360 900 Z" fill="#000" />
+						</g>
+					</mask>
+				</defs>
+				<rect x="0" y="0" width="3840" height="2160" fill="#020203" mask="url(#khMask)" />
+			</svg>
+		</AbsoluteFill>
+	);
+};
 // ---------- the phone video (Part 4): REC frame ----------
 const PhoneVideo: React.FC<{t: number}> = ({t}) => {
 	const s = T('#video');
@@ -268,6 +296,7 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 				</AbsoluteFill>
 			) : null}
 			<OpenFade t={t} />
+						<KeyholeMask t={t} />
 			<PhoneVideo t={t} />
 			<Heart t={t} />
 			<Timer t={t} />
