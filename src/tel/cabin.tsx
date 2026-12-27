@@ -272,9 +272,47 @@ const pathAt = (u: number): [V3, number] => {
 	const b = P[i + 1];
 	return [[a[0] + (b[0] - a[0]) * f, 0, a[2] + (b[2] - a[2]) * f], Math.atan2(b[0] - a[0], b[2] - a[2])];
 };
+// outside: small wet prints coming UP from the lake, across the grass and the back steps to the door
+const OUT_PATH: V3[] = [
+		[1.45, -0.02, -8.3],
+	[1.6, -0.02, -6.6],
+	[1.95, -0.02, -5.0],
+	[2.0, -0.02, -3.92],
+	[2.05, 0.06, -3.6],
+	[2.05, 0.06, -2.95],
+];
+export const OutPrints: React.FC<{a: number}> = ({a}) => {
+	if (a < 0.01) return null;
+	const N = 22;
+	const m = mat('#52667a', {sheen: true, opacity: Math.round(8 * 0.9 * a) / 8});
+	const segs = OUT_PATH.length - 1;
+	return (
+		<group>
+			{Array.from({length: N}, (_, i) => {
+				const x = (i / (N - 1)) * segs - 1e-6;
+				const k = Math.max(0, Math.floor(x));
+				const f = x - k;
+				const A = OUT_PATH[k];
+				const B = OUT_PATH[Math.min(segs, k + 1)];
+				const p: V3 = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
+				const ang = Math.atan2(B[0] - A[0], B[2] - A[2]);
+				const sd = i % 2 ? 1 : -1;
+				return (
+					<group key={i} position={[p[0] + Math.cos(ang) * 0.06 * sd, p[1] + 0.012, p[2] - Math.sin(ang) * 0.06 * sd]} rotation={[-Math.PI / 2, 0, ang + Math.PI]}>
+						<mesh scale={[0.75, 1.3, 1]} geometry={G.circle(0.036, 14)} material={m} />
+						<mesh position={[0, -0.06, 0]} scale={[0.8, 1, 1]} geometry={G.circle(0.024, 12)} material={m} />
+						{[-0.022, -0.008, 0.006, 0.018].map((fx, j) => (
+							<mesh key={j} position={[fx, 0.055 - j * 0.004, 0]} geometry={G.circle(0.008, 8)} material={m} />
+						))}
+					</group>
+				);
+			})}
+		</group>
+	);
+};
 export const FootPrints: React.FC<{n: number; puddle?: number}> = ({n, puddle = 0}) => {
 	const N = 15;
-	const m = mat('#1a1410', {opacity: 0.7});
+	const m = mat('#3c4a56', {sheen: true, opacity: 0.85}); // wet: a cool sheen, so they read on the dark boards
 	return (
 		<group>
 			{Array.from({length: N}, (_, i) => {
@@ -689,7 +727,8 @@ export const Exterior: React.FC<{t: number; flash: number; glow?: number}> = ({t
 		const rr = 11 + hash(i * 5.3) * 14;
 		const x = Math.cos(a) * rr + 3;
 		const z = Math.sin(a) * rr * 0.8;
-		if (z < L.shoreZ - 1 && Math.abs(x - D.x) < 30) continue; // not in the lake
+				if (z < L.shoreZ - 1 && Math.abs(x - D.x) < 30) continue; // not in the lake
+		if (z < -1 && z > L.shoreZ - 2 && Math.abs(x - D.x) < 3.2) continue; // keep the view from the back door to the dock clear
 		pines.push(<Pine key={i} p={[x, 0, z]} s={1.4 + hash(i * 9) * 1.2} />);
 	}
 	// the far shore: a ring of pines across the water
@@ -710,7 +749,21 @@ export const Exterior: React.FC<{t: number; flash: number; glow?: number}> = ({t
 			{/* ground: dark wet grass, a slope down to the water's edge */}
 			<mesh position={[3, -0.02, 6]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(80, 30)} material={mat('#24321f')} receiveShadow />
 			<mesh position={[3, -0.3, L.shoreZ + 3.2]} rotation={[-Math.PI / 2 + 0.09, 0, 0]} geometry={G.plane(80, 6.6)} material={mat('#2a3322')} receiveShadow />
-			<mesh position={[3, L.waterY, -40]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(120, 64)} material={mat('#0a1218', {sheen: true})} />
+						<mesh position={[3, L.waterY, -40]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(120, 64)} material={mat('#0e1a27', {sheen: true})} />
+						{/* the far shore: dark ground under the far pines (without it the sky showed through below their branches) */}
+						<mesh position={[3, L.waterY + 0.02, -66]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(150, 44)} material={mat('#0b130f')} />
+			{/* and a dark wooded hillside behind them, so no sky shows between the trunks */}
+			<mesh position={[3, L.waterY + 3.2, -53]} geometry={G.plane(150, 6.4)} material={mat('#0b130f')} />
+			{/* the water's edge (a faint wet line) and a broken moon path across the lake, so the water reads at night */}
+			<mesh position={[3, L.waterY + 0.025, L.shoreZ - 0.05]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(80, 0.18)} material={mat('#41566a', {flat: true, opacity: 0.7})} />
+			{Array.from({length: 34}, (_, i) => {
+				const z = L.shoreZ - 2.2 - i * 0.95 - hash(i * 4.1) * 0.5;
+				const far = -z;
+				const w = (0.6 + hash(i * 2.3) * 1.4) * (0.5 + far * 0.04);
+				// slow shimmer (well under 1 Hz: no strobing)
+				const a = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.7)) * (1 - i / 44);
+				return <mesh key={'mp' + i} position={[D.x + 2.3 + far * 0.04 + (hash(i * 6.7) - 0.5) * (0.4 + far * 0.03), L.waterY + 0.03 + far * 0.0015, z]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(w, 0.2 + far * 0.07)} material={mat('#a9c2df', {flat: true, opacity: Math.round(a * 8) / 8})} />;
+			})}
 			{/* rain rings on the water near the dock */}
 			{Array.from({length: 18}, (_, i) => {
 				const u = (t * 1.3 + hash(i * 1.9)) % 1;
@@ -761,13 +814,14 @@ export type CabinProps = {
 	winHand?: number; // the small wet handprint on the west window (Part 2)
 	westOpen?: number; // the west window blown open (radians)
 	prints?: number; // wet footprints from the back door to the rug, 0..1 revealed
-	puddle?: number;
+		puddle?: number;
+	printsOut?: number; // wet prints outside, from the lake up to the back steps
 	tubWater?: number;
 	tubBubble?: number;
 	exterior?: boolean;
 	winGlow?: number; // lantern light in the windows seen from outside
 };
-export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
+export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, printsOut = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
 	const H = CAB.H;
 	const {X0, X1, Z0, Z1} = CAB;
 	const holesN: Hole[] = [
@@ -822,7 +876,8 @@ export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1,
 					<HandPrint a={winHand} col="#d8e6ee" />
 				</group>
 			) : null}
-			{prints > 0.01 || puddle > 0.01 ? <FootPrints n={prints} puddle={puddle} /> : null}
+						{prints > 0.01 || puddle > 0.01 ? <FootPrints n={prints} puddle={puddle} /> : null}
+			{exterior ? <OutPrints a={printsOut} /> : null}
 			<Armchair p={[-2.35, 0, 1.05]} rotY={Math.PI * 0.78} />
 			<SideTable p={[1.3, 0, 1.35]} lampOn={power} />
 			<Bookshelf p={[0.95, 0, Z0 + 0.25]} rotY={0} />

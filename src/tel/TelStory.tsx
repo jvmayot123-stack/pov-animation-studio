@@ -117,7 +117,7 @@ const Heart: React.FC<{t: number}> = ({t}) => {
 	const bpm = 70 + 60 * k; // well under 2.2 Hz
 	const ph = ((t * bpm) / 60) % 1;
 	const beat = Math.exp(-ph * 14) + 0.6 * Math.exp(-Math.max(0, ph - 0.22) * 16) * (ph > 0.22 ? 1 : 0);
-	const a = 0.08 + 0.22 * k * beat;
+	const a = 0.04 + 0.17 * k * beat;
 	return (
 		<>
 			<AbsoluteFill style={{pointerEvents: 'none', background: `radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(150,0,18,${a}) 100%)`}} />

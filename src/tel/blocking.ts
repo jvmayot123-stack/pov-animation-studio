@@ -8,12 +8,13 @@ import {gripWorld} from '../sign/Kid';
 import {LANTERN_TOP} from './props';
 import {P1} from './b1';
 import {P2} from './b2';
+import {P3} from './b3';
 
 // =====================================================================
 // The whole film's blocking: every part's keys merged per character, compiled once (module level,
 // identical in every render tab), then evaluated as a pure function of t.
 // =====================================================================
-const PARTS: PartData[] = [P1, P2];
+const PARTS: PartData[] = [P1, P2, P3];
 const LOOKS: Record<string, KidLook> = {SAM, TESSA, MILO, JADA, BEN, PIP, PIPD: PIP_DROWNED, RAY, MOM};
 const merged = new Map<string, Key[]>();
 for (const p of PARTS) for (const [k, ks] of Object.entries(p.keys)) merged.set(k, [...(merged.get(k) ?? []), ...ks]);

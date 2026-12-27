@@ -1,6 +1,8 @@
-import {KidLook, KidPose, HandAim, armIK, headCenter, handWorld, gripWorld, rigOf} from '../sign/Kid';
+import {KidLook, KidPose, HandAim, armIK, headCenter, handWorld, gripWorld, handPoint, handQuat, rigOf} from '../sign/Kid';
+import * as THREE from 'three';
+import {TORCH_KID, TORCH_R, PHONE_FINGERS, phoneLocal, phoneAim, torchAim} from './hold';
 import {V3, lerp, clamp01, ease, lerp3, hash, nz, faceTo, wrapPi, rotY, rotX, addv, subv, scalev, dist2, lenv} from '../sign/kit';
-import {talkOf, shapeOf, nodOf, lineOf, speakEmo} from './plan';
+import {talkOf, talkSoft, shapeOf, nodOf, lineOf, speakEmo} from './plan';
 
 // =====================================================================
 // The acting rig: every character is a list of timed keys (walk here, sit, look at her, cup Sam's ear,
@@ -33,10 +35,16 @@ export type Cast = {key: string; look: KidLook; scale: number; keys: Key[]; stil
 
 const WALK_V = 1.05;
 const RUN_V = 2.7;
-type Move = {t0: number; t1: number; a: V3; b: V3; run: boolean; back: boolean; s0: number};
+// a straight walk a -> b over t0..t1. uc < 1: the walk was cut short at that fraction of its speed curve (the
+// next walk carries on from there); m0: starts already moving (Hermite curve with that start slope);
+// inDir: the heading it carries on from (the body turns smoothly through the corner)
+type Move = {t0: number; t1: number; a: V3; b: V3; run: boolean; back: boolean; s0: number; uc?: number; m0?: number; inDir?: V3; cut?: boolean};
+const profE = (m: Move, x: number) => (m.m0 === undefined ? x * x * x * (x * (x * 6 - 15) + 10) : (x * x * x - 2 * x * x + x) * m.m0 + (-2 * x * x * x + 3 * x * x));
+const profD = (m: Move, x: number) => (m.m0 === undefined ? 30 * x * x * (x - 1) * (x - 1) : (3 * x * x - 4 * x + 1) * m.m0 + (-6 * x * x + 6 * x));
 type Seg<T> = {t: number; v: T; prev: T; d: number};
 export type Compiled = {c: Cast; moves: Move[]; p0: V3; face: Seg<Tgt | number>[]; post: Seg<Post>[]; look: Seg<Tgt | null>[]; L: Seg<Arm>[]; R: Seg<Arm>[]; emo: Seg<Emo>[]; lean: Seg<number>[]; side: Seg<number>[]; y: Seg<number>[]; hide: {t: number; v: boolean}[]};
 const toArm = (a: Arm | ArmK): Arm => (typeof a === 'string' ? {k: a} : a);
+export const OVERLAPS: {key: string; t: number; by: number; instant: boolean}[] = [];
 export const compile = (c: Cast): Compiled => {
 	const ks = [...c.keys].sort((a, b) => a.t - b.t);
 	const p0 = ks.find((k) => k.pos)?.pos ?? [0, 0, 0];
@@ -51,11 +59,39 @@ export const compile = (c: Cast): Compiled => {
 			cur = k.pos;
 			continue;
 		}
+						// a new walk keyed before the last one has finished would teleport the body partway along it: cut
+		// the old walk where the body really is and carry on from there at the same speed (an instant jump
+		// just cuts it)
+		const prev = moves[moves.length - 1];
+		const instant = k.dur !== undefined && k.dur < 0.05;
+		let vIn = 0;
+		let inDir: V3 | undefined;
+		if (prev && prev.t1 > k.t + 1e-6 && k.t > prev.t0) {
+			OVERLAPS.push({key: c.key, t: k.t, by: prev.t1 - k.t, instant});
+			const T0 = prev.t1 - prev.t0;
+			const u0 = prev.uc ?? 1;
+			const x = clamp01((k.t - prev.t0) / T0) * u0;
+			const dd = dist2(prev.a, prev.b);
+			const cut = lerp3(prev.a, prev.b, profE(prev, x));
+			vIn = (dd * profD(prev, x)) / (T0 / u0);
+			sAcc += dd * profE(prev, x) - dd * profE(prev, u0);
+			prev.uc = x;
+			prev.t1 = k.t;
+			prev.cut = !instant;
+			inDir = subv(prev.b, prev.a);
+			// keep the cut walk's own end point for posAt: it stops at the cut
+			cur = cut;
+		}
 		const d = dist2(cur, k.pos);
 		if (d < 1e-4) continue;
 		const v = k.run ? RUN_V : WALK_V;
 		const dur = k.dur ?? d / v + (k.run ? 0.35 : 0.25);
-		moves.push({t0: k.t, t1: k.t + dur, a: cur, b: k.pos, run: !!k.run, back: !!k.back, s0: sAcc});
+		const mv: Move = {t0: k.t, t1: k.t + dur, a: cur, b: k.pos, run: !!k.run, back: !!k.back, s0: sAcc};
+		if (vIn > 0.05 && !instant) {
+			mv.m0 = Math.min(2.6, (vIn * dur) / d);
+			mv.inDir = inDir;
+		}
+		moves.push(mv);
 		sAcc += d;
 		cur = k.pos;
 	}
@@ -95,25 +131,48 @@ const numAt = (s: Seg<number>[], t: number) => {
 	return lerp(cur.prev, cur.v, u);
 };
 // where a character stands (moves only: no facing, so others can aim at it without recursion)
-export const posAt = (cc: Compiled, t: number): {p: V3; speed: number; dir: V3 | null; dist: number; run: boolean; back: boolean; moveU: number} => {
+export const posAt = (cc: Compiled, t: number): {p: V3; speed: number; dir: V3 | null; dist: number; run: boolean; back: boolean; moveU: number; inDir?: V3; cut?: boolean; el?: number; rem?: number} => {
 	let p = cc.p0;
 	let dist = 0;
-	for (const m of cc.moves) {
+		for (const m of cc.moves) {
 		const d = dist2(m.a, m.b);
 		if (t < m.t0) break;
+		const uc = m.uc ?? 1;
 		if (t >= m.t1) {
-			p = m.b;
-			dist = m.s0 + d;
+			p = lerp3(m.a, m.b, profE(m, uc));
+			dist = m.s0 + d * profE(m, uc);
 			continue;
 		}
 		const u = (t - m.t0) / (m.t1 - m.t0);
-		// accelerate, cruise, decelerate (smootherstep keeps the feet from skating at the ends)
-		const e = u * u * u * (u * (u * 6 - 15) + 10);
-		const de = 30 * u * u * (u - 1) * (u - 1);
+		// accelerate, cruise, decelerate (smootherstep keeps the feet from skating at the ends); a walk that
+		// carries on from another starts already moving
+		const x = u * uc;
+		const e = profE(m, x);
 		p = lerp3(m.a, m.b, e);
-		return {p, speed: (d * de) / (m.t1 - m.t0), dir: subv(m.b, m.a), dist: m.s0 + d * e, run: m.run, back: m.back, moveU: u};
+		return {p, speed: (d * profD(m, x) * uc) / (m.t1 - m.t0), dir: subv(m.b, m.a), dist: m.s0 + d * e, run: m.run, back: m.back, moveU: u, inDir: m.inDir, cut: !!m.cut, el: t - m.t0, rem: m.t1 - t};
 	}
 	return {p, speed: 0, dir: null, dist, run: false, back: false, moveU: 1};
+};
+// the walk heading (turning smoothly through a corner from the walk it carries on from) and how much the
+// body follows it (fades in and out at the ends of a walk, not at a corner)
+type MoveInfo = ReturnType<typeof posAt>;
+const walkHeading = (m: MoveInfo): number => {
+	const hd = Math.atan2(m.dir![0], m.dir![2]);
+	if (!m.inDir || m.moveU >= 0.3) return hd;
+	const h0 = Math.atan2(m.inDir[0], m.inDir[2]);
+	return h0 + wrapPi(hd - h0) * ease(m.moveU / 0.3);
+};
+// a person takes ~0.2 s for a small turn and ~0.6 s for a half turn, into the walk and out of it again
+const walkK = (m: MoveInfo, rest: number): number => {
+	const dA = Math.abs(wrapPi(walkHeading(m) - rest)) / Math.PI;
+	const tIn = 0.2 + 0.42 * dA;
+	const tOut = 0.2 + 0.36 * dA;
+	return ease(Math.min(m.inDir ? 1 : (m.el ?? 0) / tIn, m.cut ? 1 : (m.rem ?? 0) / tOut, 1));
+};
+// turning on a face key: the bigger the turn, the longer it takes
+const faceU = (fs: {cur: Seg<Tgt | number>; u: number}, y0: number, y1: number, t: number): number => {
+	const dd = Math.max(fs.cur.d, 0.3 + 0.5 * (Math.abs(wrapPi(y1 - y0)) / Math.PI));
+	return fs.cur.d > 0 ? ease(clamp01((t - fs.cur.t) / dd)) : 1;
 };
 // ---------------------------------------------------------------------
 // emotions -> face numbers (blended) + the resting mouth shape (switches)
@@ -231,9 +290,25 @@ const ik = (a: Act, p: KidPose, side: 1 | -1, target: V3, open = 0.4): KidPose =
 export const ikGrip = (a: Act, p: KidPose, side: 1 | -1, target: V3, open: number, extra: Partial<KidPose> = {}): KidPose => {
 	let q: KidPose = {...p, ...extra};
 	let wt = target;
-	for (let i = 0; i < 3; i++) {
+		// the grip offset turns with the hand, so iterate until it settles (3 rounds stopped ~1-2 cm short, at a
+	// different place every frame: that read as a jittery hand)
+	for (let i = 0; i < 10; i++) {
 		q = ik(a, q, side, wt, open);
-		wt = subv(target, subv(gripWorld(a.look, a.pos, q, side, a.scale), handWorld(a.look, a.pos, q, side, a.scale)));
+		const g = gripWorld(a.look, a.pos, q, side, a.scale);
+		if (i > 0 && lenv(subv(g, target)) < 0.0005) break;
+		wt = subv(target, subv(g, handWorld(a.look, a.pos, q, side, a.scale)));
+	}
+	return q;
+};
+// like ikGrip, but puts a given hand-space point (the middle of a held phone) on the target
+const ikAt = (a: Act, p: KidPose, side: 1 | -1, target: V3, open: number, extra: Partial<KidPose>, local: V3): KidPose => {
+	let q: KidPose = {...p, ...extra};
+	let wt = target;
+		for (let i = 0; i < 10; i++) {
+		q = ik(a, q, side, wt, open);
+		const g = handPoint(a.look, a.pos, q, side, local, a.scale);
+		if (i > 0 && lenv(subv(g, target)) < 0.0005) break;
+		wt = subv(target, subv(g, handWorld(a.look, a.pos, q, side, a.scale)));
 	}
 	return q;
 };
@@ -259,12 +334,13 @@ const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {p
 	switch (spec.k) {
 		case 'none':
 		case 'rest': {
-			if (sit || (base.kneel ?? 0) > 0.5 || (base.crouch ?? 0) > 0.6) {
-				const p = ik(a, base, side, bodyPt(a, [side * 0.085, -0.03, 0.17 + 0.05 * (base.crouch ?? 0)]), 0.55);
-				return pick(p);
-			}
-			const sw = run.st > 0.05 ? -0.42 * run.st * Math.sin(run.ph) * side * -1 : 0;
-			return {arm: [0.04 + sw, 0.08], elbow: 0.25 + 0.25 * run.st * Math.max(0, side * Math.sin(run.ph)), open: 0.55};
+						const sw = run.st > 0.05 ? -0.42 * run.st * Math.sin(run.ph) * side * -1 : 0;
+			const stand: ArmOut = {arm: [0.04 + sw, 0.08], elbow: 0.25 + 0.25 * run.st * Math.max(0, side * Math.sin(run.ph)), open: 0.55};
+			// hands come onto the knees as the body goes down: blended, never switched (a switch popped the arm)
+			const lowW = ease(clamp01(Math.max(((base.sit ?? 0) - 0.3) / 0.4, ((base.kneel ?? 0) - 0.3) / 0.4, ((base.crouch ?? 0) - 0.35) / 0.4)));
+			if (lowW <= 0) return stand;
+			const low = pick(ik(a, base, side, bodyPt(a, [side * 0.085, -0.03, 0.17 + 0.05 * (base.crouch ?? 0)]), 0.55));
+			return lowW >= 1 ? low : blendArm(stand, low, lowW);
 		}
 		case 'run': {
 			const sw = Math.sin(run.ph) * side;
@@ -326,12 +402,33 @@ const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {p
 		case 'phone': {
 			// phone in front of the chest, flashlight pointing at `at` (or forward)
 			const sh = bodyPt(a, [side * 0.12 * D, 0.3 * D, 0.06]);
-			const dir0 = tg ? subv(tg, sh) : fwd;
+						const dir0 = tg ? frontOnly(subv(tg, sh), fwd) : fwd;
 			const dl = lenv(dir0) || 1;
 			const dir: V3 = scalev(dir0, 1 / dl);
-			const p = addv(sh, addv(scalev(dir, 0.26 * a.scale), [0, -0.02, 0]));
-			const q = ikGrip(a, base, side, p, 0.25, side > 0 ? {gripL: 0.012, aimL: {f: dir, n: [0, 1, 0], k: 0.85}} : {gripR: 0.012, aimR: {f: dir, n: [0, 1, 0], k: 0.85}});
-			return pick(q);
+						const p = addv(sh, addv(scalev(dir, 0.26 * a.scale), [0, -0.02, 0]));
+						if (a.key === TORCH_KID) {
+				// closed fist round the barrel, held low with the arm angled down (the forearm points down-forward,
+				// so the wrist stays nearly straight); first solve without a hand turn to see where the forearm points
+				const shT = bodyPt(a, [side * 0.14 * D, 0.1 * D, 0.06]);
+								const dT0 = tg ? frontOnly(subv(tg, shT), fwd) : fwd;
+				const dT: V3 = scalev(dT0, 1 / (lenv(dT0) || 1));
+								// kept inside the reach (an out-of-reach point flipped the arm between straight and bent)
+				const p = reachable(a, side, addv(shT, scalev([dT[0], dT[1] * 0.5, dT[2]], 0.3 * a.scale)), 0.82);
+				const dir = dT;
+				const g = TORCH_R / a.scale;
+				const ex0: Partial<KidPose> = side > 0 ? {gripL: g, aimL: undefined, rollL: 0, fingersL: undefined} : {gripR: g, aimR: undefined, rollR: 0, fingersR: undefined};
+				const q0 = ikGrip(a, base, side, p, 0.12, ex0);
+				const fv = new THREE.Vector3(0, -1, 0).applyQuaternion(handQuat(a.look, q0, side));
+				const aim = torchAim(dir, [fv.x, fv.y, fv.z], side);
+				return pick(ikGrip(a, base, side, p, 0.12, side > 0 ? {...ex0, aimL: aim} : {...ex0, aimR: aim}));
+			}
+						const ex0: Partial<KidPose> = side > 0 ? {gripL: 0, aimL: undefined, rollL: 0, fingersL: PHONE_FINGERS} : {gripR: 0, aimR: undefined, rollR: 0, fingersR: PHONE_FINGERS};
+			const pl = phoneLocal(a.look, {...base, ...ex0, openL: 0.82, openR: 0.82}, side, a.scale);
+						const pt = reachable(a, side, addv(p, [0, 0.03, 0]), 0.82);
+			const q0 = ikAt(a, base, side, pt, 0.82, ex0, pl.c);
+			const fv = new THREE.Vector3(0, -1, 0).applyQuaternion(handQuat(a.look, q0, side));
+			const aim = phoneAim(dir, [fv.x, fv.y, fv.z], side);
+			return pick(ikAt(a, base, side, pt, 0.82, side > 0 ? {...ex0, aimL: aim} : {...ex0, aimR: aim}, pl.c));
 		}
 		case 'lantern': {
 			const p = bodyPt(a, [side * 0.13 * D + o[0], 0.12 * D + o[1], 0.2 * D + o[2]]);
@@ -377,15 +474,30 @@ const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {p
 	}
 	return {arm: [0, 0.08], elbow: 0.2, open: 0.5};
 };
-const blendArm = (x: ArmOut, y: ArmOut, u: number): ArmOut => ({
+// sw: where along the blend the hand changes what it holds (a phone comes out of / goes into the pocket
+// with the hand low, so it shows up early when taken out and goes away late when put away)
+const fadeAim = (a: ArmOut['aim'], w: number): ArmOut['aim'] => (a && w > 0 ? {...a, k: a.k * w} : undefined);
+const blendArm = (x: ArmOut, y: ArmOut, u: number, sw = 0.5): ArmOut => ({
 	arm: [lerp(x.arm[0], y.arm[0], u), lerp(x.arm[1], y.arm[1], u)],
 	elbow: lerp(x.elbow, y.elbow, u),
 	open: lerp(x.open, y.open, u),
-	grip: u < 0.5 ? x.grip : y.grip,
-	aim: u < 0.5 ? x.aim : y.aim,
+	grip: u < sw ? x.grip : y.grip,
+	// the wrist turn fades out and back in instead of snapping at the switch
+	aim: u < sw ? fadeAim(x.aim, 1 - u / sw) : fadeAim(y.aim, (u - sw) / (1 - sw)),
 	roll: lerp(x.roll ?? 0, y.roll ?? 0, u),
-	fingers: u < 0.5 ? x.fingers : y.fingers,
+	fingers: u < sw ? x.fingers : y.fingers,
 });
+const isHeld = (a: Arm) => a.k === 'phone';
+// a light held in one hand points at most ~63 deg off the chest; a target further round (or behind) eases
+// back toward the front instead of twisting the arm behind the back. Smooth all the way round: no flip.
+const frontOnly = (d: V3, fwd: V3, A = 1.1): V3 => {
+	const h = Math.hypot(d[0], d[2]);
+	if (h < 1e-5) return d;
+	const af = Math.atan2(fwd[0], fwd[2]);
+	const a2 = af + A * Math.sin(wrapPi(Math.atan2(d[0], d[2]) - af));
+	return [Math.sin(a2) * h, d[1], Math.cos(a2) * h];
+};
+const switchAt = (from: Arm, to: Arm) => (isHeld(from) && !isHeld(to) ? 0.88 : !isHeld(from) && isHeld(to) ? 0.12 : 0.5);
 // facing for a still character: a yaw, or toward a target (which may itself be moving)
 const yawFor = (cc: Compiled, f: Tgt | number, p: V3, ctxPos: (k: string) => V3 | null, pts: Record<string, V3>): number => {
 	if (typeof f === 'number') return f;
@@ -412,11 +524,8 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const fs = segAt(cc.face, tt);
 		const a0 = yawFor(cc, fs.cur.prev, p, posOf, pts);
 		const a1 = yawFor(cc, fs.cur.v, p, posOf, pts);
-		let y = a0 + wrapPi(a1 - a0) * fs.u;
-		if (mm.dir && !mm.back) {
-			const hd = Math.atan2(mm.dir[0], mm.dir[2]);
-			y = y + wrapPi(hd - y) * ease(Math.min(mm.moveU / 0.12, (1 - mm.moveU) / 0.18, 1));
-		}
+		let y = a0 + wrapPi(a1 - a0) * faceU(fs, a0, a1, tt);
+						if (mm.dir && !mm.back) y = y + wrapPi(walkHeading(mm) - y) * walkK(mm, y);
 		return y;
 	};
 	// pass 1: bodies
@@ -428,12 +537,8 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const fs = segAt(cc.face, t);
 		const yPrev = yawFor(cc, fs.cur.prev, m.p, posOf, pts);
 		const yNow = yawFor(cc, fs.cur.v, m.p, posOf, pts);
-		let yaw = yPrev + wrapPi(yNow - yPrev) * fs.u;
-		if (m.dir && !m.back) {
-			const hd = Math.atan2(m.dir[0], m.dir[2]);
-			const k = ease(Math.min(m.moveU / 0.12, (1 - m.moveU) / 0.18, 1));
-			yaw = yaw + wrapPi(hd - yaw) * k;
-		}
+		let yaw = yPrev + wrapPi(yNow - yPrev) * faceU(fs, yPrev, yNow, t);
+						if (m.dir && !m.back) yaw = yaw + wrapPi(walkHeading(m) - yaw) * walkK(m, yaw);
 				const run = m.run ? 1 : 0;
 		const still = !!c.still;
 		const seedF = hash(c.key.length * 5.3 + c.key.charCodeAt(0) * 0.7);
@@ -441,9 +546,12 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const sp = (tt: number) => posAt(cc, tt).speed;
 		// turning on the spot: people step their feet round instead of spinning on them
 		const rate = Math.abs(wrapPi(yaw - yawAt(cc, t - 0.1, m.p))) / 0.1;
-		const nearWalk = Math.max(m.speed, sp(t - 0.3), sp(t + 0.3));
-		const turnK = still ? 0 : clamp01((rate - 0.7) / 2.2) * upright * (1 - clamp01(nearWalk / 0.08));
-		const stW = clamp01(m.speed / 0.75) * (run ? 1.25 : 0.72);
+				// a walk close in time fades the stepping out over a few frames (a hard cut-off popped the feet)
+		let nearWalk = m.speed;
+		for (const d of [0.1, 0.2, 0.3]) nearWalk = Math.max(nearWalk, sp(t - d) * (1 - d / 0.4), sp(t + d) * (1 - d / 0.4));
+		const turnK = still ? 0 : clamp01((rate - 0.7) / 2.2) * upright * (1 - ease(clamp01(nearWalk / 0.3)));
+		// stepping back to sit is a short step, not a stride
+		const stW = clamp01(m.speed / 0.75) * (run ? 1.25 : 0.72) * (m.back ? 0.55 : 1) * (0.35 + 0.65 * upright);
 		const st = stW + 0.3 * turnK;
 		const ph = turnK > 0.001 ? t * Math.PI * 2 * 1.8 + seedF * 6 : (m.dist / (run ? 1.45 : 0.7)) * Math.PI * 2 + hash(c.key.length * 7.1) * 6;
 		// lean into the first steps, settle back on the stop; a slight forward carriage while walking
@@ -467,8 +575,9 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			face = {brow: lerp(face.brow, b.brow, k), eye: lerp(face.eye, b.eye, k), grin: lerp(face.grin, b.grin, k), squeeze: lerp(face.squeeze, b.squeeze, k), shiver: lerp(face.shiver, b.shiver, k), roll: lerp(face.roll, b.roll, k), lid: lerp(face.lid, b.lid, k), mouth: k > 0.5 ? b.mouth : face.mouth, tears: lerp(face.tears, b.tears, k)};
 		}
 				lidOf.set(c.key, face.lid);
-		const breathe = still ? 0 : Math.sin(t * (1.6 + fear * 1.4) + hash(c.key.length) * 6) * (0.012 + 0.02 * fear);
-		const shiv = still ? 0 : face.shiver * (Math.sin(t * 23 + c.key.length) * 0.5 + Math.sin(t * 31) * 0.5);
+		const bph = hash(c.key.length) * 6;
+		const breathe = still ? 0 : (Math.sin(t * 1.6 + bph) * (1 - fear) + Math.sin(t * 2.6 + bph) * fear) * (0.012 + 0.016 * fear);
+		const shiv = still ? 0 : face.shiver * nz(t * 1.7, c.key.length * 1.3);
 				const lean = numAt(cc.lean, t) + run * st * 0.16 + breathe + leanWalk + leanPost + swayF;
 		const y = numAt(cc.y, t);
 		const bob = run ? 0.028 * Math.abs(Math.sin(ph)) : 0;
@@ -482,7 +591,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			crouch: pv.crouch,
 			fours: pv.fours,
 			lean,
-						sideLean: numAt(cc.side, t) + shiv * 0.012 + swayS,
+						sideLean: numAt(cc.side, t) + shiv * 0.006 + swayS,
 			brow: face.brow,
 						eyeScale: 1 + (face.eye - 1) * 0.4,
 			grin: face.grin,
@@ -536,7 +645,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const pupY = clampA(-Math.tan(clampA(eyP - hp, 0.4)) / 0.42, 0.8);
 		// little eye darts between things (more when scared); Pip barely moves her eyes
 		const sd = c.key.length * 1.7 + c.key.charCodeAt(0) * 0.31;
-		const sper = Math.max(0.5, 1.15 - 0.6 * fear);
+		const sper = 0.9;
 		const sT = t + hash(sd) * 3;
 		const si = Math.floor(sT / sper);
 		const sAmp = a.still ? 0 : c.key === 'PIP' ? 0.2 : 1;
@@ -579,7 +688,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			pose.mouth = loud ? 'shout' : 'o';
 			pose.talk = talk * (whisper ? 0.65 : 1);
 			pose.vowel = shapeOf(c.key, t);
-			pose.headRoll = (pose.headRoll ?? 0) + 0.03 * Math.sin(t * 2.1 + c.key.length) * talk;
+			pose.headRoll = (pose.headRoll ?? 0) + 0.03 * Math.sin(t * 2.1 + c.key.length) * talkSoft(c.key, t);
 		} else if (jolt > 0.3) {
 			pose.mouth = 'o';
 			pose.talk = jolt * 0.3;
@@ -589,11 +698,24 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const specs: Arm[] = [];
 		const us: number[] = [];
 		for (const side of [1, -1] as const) {
-			const sg = segAt(side > 0 ? cc.L : cc.R, t);
+						const sgs = side > 0 ? cc.L : cc.R;
+			const sg = segAt(sgs, t);
 			const A1 = armOf(a, pose, side, sg.cur.v, ctx, ri);
-			specs.push(sg.u < 0.5 ? sg.cur.prev : sg.cur.v);
-			us.push(sg.u < 0.5 ? 1 - sg.u * 2 : (sg.u - 0.5) * 2);
-			const out = sg.u < 1 ? blendArm(armOf(a, pose, side, sg.cur.prev, ctx, ri), A1, sg.u) : A1;
+			const sw = switchAt(sg.cur.prev, sg.cur.v);
+			specs.push(sg.u < sw ? sg.cur.prev : sg.cur.v);
+			us.push(sg.u < sw ? 1 - sg.u / sw : (sg.u - sw) / (1 - sw));
+			let out = A1;
+			if (sg.u < 1) {
+				// blend from where the arm really is: if the last move had not finished, keep it running underneath
+				let A0 = armOf(a, pose, side, sg.cur.prev, ctx, ri);
+				const i = sgs.indexOf(sg.cur);
+				const ps = i > 0 ? sgs[i - 1] : null;
+				if (ps && ps.d > 0 && t - ps.t < ps.d) {
+					const pu = ease((t - ps.t) / ps.d);
+					A0 = blendArm(armOf(a, pose, side, ps.prev, ctx, ri), A0, pu, switchAt(ps.prev, ps.v));
+				}
+				out = blendArm(A0, A1, sg.u, sw);
+			}
 			// startle: elbows jump up a little
 			const j = jolt * 0.25;
 			if (side > 0) pose = {...pose, armL: [out.arm[0] + j, out.arm[1] + j * 0.5], elbowL: out.elbow + j, openL: out.open, gripL: out.grip, aimL: out.aim, rollL: out.roll, fingersL: out.fingers};

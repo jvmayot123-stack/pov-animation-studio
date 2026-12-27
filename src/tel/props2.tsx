@@ -45,8 +45,8 @@ export const BeamCone: React.FC<{p: V3; dir: V3; len?: number; r?: number; a?: n
 	);
 };
 // a phone held up with its flashlight on: the back faces along `dir`
-export const Phone: React.FC<{p: V3; dir: V3; light?: number; screen?: number; dead?: boolean}> = ({p, dir, light = 1, screen = 0.6, dead}) => {
-	const qq = aimQuat(dir);
+export const Phone: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; light?: number; screen?: number; dead?: boolean}> = ({p, dir, quat, light = 1, screen = 0.6, dead}) => {
+	const qq = quat ?? aimQuat(dir);
 	const l = dead ? 0 : q(light);
 	return (
 		<group position={p} quaternion={qq}>
@@ -59,8 +59,8 @@ export const Phone: React.FC<{p: V3; dir: V3; light?: number; screen?: number; d
 	);
 };
 // Uncle Ray's old flashlight (Tessa carries it)
-export const Torch: React.FC<{p: V3; dir: V3; on?: number}> = ({p, dir, on = 1}) => {
-	const qq = aimQuat(dir);
+export const Torch: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; on?: number}> = ({p, dir, quat, on = 1}) => {
+	const qq = quat ?? aimQuat(dir);
 	const l = q(on);
 	return (
 		<group position={p} quaternion={qq}>

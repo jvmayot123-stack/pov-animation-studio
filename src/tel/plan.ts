@@ -77,11 +77,28 @@ export const shapeOf = (who: string, t: number): number => {
 	const l = lineOf(who, t);
 	return l ? sample(l.shp, l, t, 0.5) : 0.5;
 };
-// emphasis: louder than the last third of a second (head nods on stressed words)
-export const nodOf = (who: string, t: number): number => {
-	const now = talkOf(who, t - 0.05);
-	const before = (talkOf(who, t - 0.2) + talkOf(who, t - 0.32) + talkOf(who, t - 0.44)) / 3;
+// the voice level averaged over the last `w` seconds (syllables smoothed out)
+const talkAvg = (who: string, t: number, w: number): number => {
+	let s = 0;
+	for (let i = 0; i < 5; i++) s += talkOf(who, t - (w * i) / 4);
+	return s / 5;
+};
+// a soft voice level for the body (head roll, sway): no per-syllable flicker
+export const talkSoft = (who: string, t: number): number => talkAvg(who, t + 0.08, 0.2);
+// emphasis: louder now than the third of a second before (head nods on stressed words); both levels are
+// averaged and the result is smoothed over ~0.27 s, so a nod is a soft beat of the head, never a twitch
+const nodRaw = (who: string, t: number): number => {
+	const now = talkAvg(who, t - 0.03, 0.12);
+	const before = talkAvg(who, t - 0.2, 0.3);
 	return Math.max(-1, Math.min(1, (now - before) * 1.6));
+};
+const NOD_W = [0.1, 0.38, 0.71, 0.92, 1, 0.92, 0.71, 0.38, 0.1];
+const NOD_S = NOD_W.reduce((a, b) => a + b, 0);
+export const nodOf = (who: string, t: number): number => {
+	if (!lineOf(who, t) && !lineOf(who, t - 0.6)) return 0;
+	let s = 0;
+	for (let j = -4; j <= 4; j++) s += NOD_W[j + 4] * nodRaw(who, t + j / 30);
+	return s / NOD_S;
 };
 export const speaking = (who: string, t: number) => (byMouth.get(who) ?? []).some((l) => t >= l.s && t <= l.e);
 // who is talking right now (any line, any kind) and which line

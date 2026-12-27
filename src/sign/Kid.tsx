@@ -42,7 +42,8 @@ export type KidLook = {
 	turtle?: boolean; // rolled turtleneck in the top colour
 	raincoat?: boolean; // glossy rain jacket: longer flared hem, wooden toggles, funnel collar
 	hoodUp?: boolean; // hood worn over the head (in the top colour), open around the face
-	drips?: boolean; // water keeps dripping off the hood and hem (uses pose.tearT as the clock)
+		drips?: boolean; // water keeps dripping off the hood and hem (uses pose.tearT as the clock)
+	noHands?: boolean; // empty sleeves (a one-frame horror beat)
 	drowned?: boolean; // the reflection version: no face at all, wet hair hanging over it
 };
 export type KidPose = {
@@ -88,7 +89,8 @@ export type KidPose = {
 	tearT?: number;
 	shiver?: number;
 		dip?: number; // on all fours: chest lower so straight arms reach the ground
-	twist?: number; // shoulders turned against the hips (follow the head), feet stay planted
+		twist?: number; // shoulders turned against the hips (follow the head), feet stay planted
+	bench?: number; // sitting on a seat (thighs level, shins down); the hip is at shin height above the feet
 };
 export type HandAim = {f: V3; n: V3; k: number};
 export const HeroCtx = createContext(false);
@@ -144,7 +146,8 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	const cr = clamp01(p.crouch ?? 0);
 	const kn = clamp01(p.kneel ?? 0);
 	const fo = clamp01(p.fours ?? 0);
-	const si = clamp01(p.sit ?? 0);
+		const si = clamp01(p.sit ?? 0);
+	const be = clamp01(p.bench ?? 0);
 	const legs = [0, 1].map((i) => {
 		const phi = ph + (i === 0 ? 0 : Math.PI);
 		// walking: forward swing is negative x-rotation
@@ -159,12 +162,15 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 		th = lerp(th, -0.05, fo);
 		k = lerp(k, 1.62, fo);
 		// sitting on the heels: thighs forward and down to the knees, shins flat on the floor behind
-		th = lerp(th, -1.0, si);
+				th = lerp(th, -1.0, si);
 		k = lerp(k, 2.62, si);
+		// on a seat: thighs forward and level (a little apart), shins straight down
+		th = lerp(th, -1.5, be);
+		k = lerp(k, 1.45 + (i === 0 ? 0.06 : -0.04), be);
 		// heel strike (toe up) when the leg lands in front, toe-off (heel up) as it pushes off behind
-		const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si);
+				const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si) * (1 - be);
 		const roll = st * free * (-0.2 * Math.max(0, Math.sin(phi)) + 0.3 * Math.max(0, -Math.sin(phi + 0.5)));
-		return {th, kn: k, ft: lerp(-(th + k) * (1 - fo) + fo * 0.9 + roll, 0.1, si), spread: 0};
+				return {th, kn: k, ft: lerp(lerp(-(th + k) * (1 - fo) + fo * 0.9 + roll, 0.1, si), 0.05, be), spread: 0};
 	});
 	// walking: the hip rides on whichever leg reaches lowest, so the standing foot stays on the ground
 	// (lowest when the legs are spread at heel strike, highest at mid-stance)
@@ -179,9 +185,10 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	let hipY = stand - drop - cr * (D.thigh * 0.78);
 	hipY = lerp(hipY, D.thigh + 0.07, Math.max(kn, 0));
 	hipY = lerp(hipY, D.thigh + 0.075, fo);
-	hipY = lerp(hipY, D.thigh * Math.cos(1.0) + D.legR * 1.05, si);
+		hipY = lerp(hipY, D.thigh * Math.cos(1.0) + D.legR * 1.05, si);
+	hipY = lerp(hipY, D.shin * Math.cos(0.05) + D.foot, be);
 	const L = (p.lean ?? 0) + cr * 0.35;
-	const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si);
+	const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si) * (1 - be);
 	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs, tw: 0.075 * st * Math.sin(ph) * free + (p.twist ?? 0), twW: 0.075 * st * Math.sin(ph) * free, sx: -0.011 * st * Math.cos(ph) * free};
 };
 // world position of a point given in torso space (origin = hip pivot)
@@ -947,10 +954,25 @@ const handLocalQ = (look: KidLook, p: KidPose, side: 1 | -1, r: Rig) => {
 		const Y = new THREE.Vector3(-f[0], -f[1], -f[2]);
 		const Z = new THREE.Vector3().crossVectors(X, Y);
 		const w = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-		const loc = forearmQ(look, p, side, r).invert().multiply(w);
+				const loc = forearmQ(look, p, side, r).invert().multiply(w);
 		q.slerp(loc, clamp01(aim.k));
 	}
+	// a real wrist only bends so far: keep the twist (the forearm turns), limit the bend
+	const sw = swingOf(q);
+	const ang = 2 * Math.acos(Math.min(1, Math.abs(sw.w)));
+	if (ang > WRIST_MAX) {
+		const tw = sw.clone().invert().multiply(q);
+		return new THREE.Quaternion().slerp(sw, WRIST_MAX / ang).multiply(tw);
+	}
 	return q;
+};
+const WRIST_MAX = 1.0;
+// the bend part of a hand turn (the rest is a twist round the forearm, y)
+const swingOf = (q: THREE.Quaternion) => {
+	const tw = new THREE.Quaternion(0, q.y, 0, q.w);
+	if (tw.lengthSq() < 1e-10) tw.set(0, 0, 0, 1);
+	else tw.normalize();
+	return q.clone().multiply(tw.invert());
 };
 // a point given in hand space -> world (matches the rendered hand exactly)
 export const handPoint = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, local: V3, scale = 1): V3 => {
@@ -976,7 +998,7 @@ const palmGeo = (H: HDims) =>
 		for (let i = 0; i < pos.count; i++) {
 			const yn = clamp01(pos.getY(i) / H.pl + 0.5); // 0 knuckles .. 1 wrist
 			pos.setX(i, pos.getX(i) * lerp(0.9, 1.06, yn));
-			pos.setZ(i, pos.getZ(i) * lerp(1.0, 0.8, yn));
+			pos.setZ(i, pos.getZ(i) * lerp(1.0, 0.72, yn));
 		}
 		geo.computeVertexNormals();
 		return geo;
@@ -1047,9 +1069,10 @@ const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side
 	const arm = (side > 0 ? p.armL : p.armR) ?? [0.04, 0.05];
 	const e = (side > 0 ? p.elbowL : p.elbowR) ?? 0.28;
 	const tw = (side > 0 ? p.twistL : p.twistR) ?? 0;
-	const c = look.top;
+		const c = look.top;
 	const r = D.armR;
 	const W = 0.014;
+	const hq = handLocalQ(look, p, side, rigOf(look, p));
 	return (
 		<group position={[side * D.sw, D.shY, 0]} rotation={new THREE.Euler(-arm[0], 0, side * arm[1], 'ZYX')}>
 			<group rotation={[0, tw, 0]}>
@@ -1060,12 +1083,16 @@ const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side
 				<group position={[0, -D.upper, 0]} rotation={[-e, 0, 0]}>
 					<Part g={G.sphere(r * 1.07, low ? 8 : 24)} c={c} ink={W * 0.6} />
 					<Part g={G.capsule(r * 0.95, D.fore - r * 1.5, low ? 8 : 28)} c={c} p={[0, -D.fore / 2 + r * 0.35, 0]} ink={W} />
-					{/* knitted rib cuff */}
-					<Part g={G.cyl(r * 1.0, r * 0.98, r * 0.55, low ? 8 : 28)} c={look.vest ? '#f2f2ee' : shade(c, 0.86)} p={[0, -D.fore + r * 0.3, 0]} ink={W * 0.8} />
-					{!low ? <Part g={cuffRib(r * 1.0, r * 0.46, 16)} c={shade(look.vest ? '#f2f2ee' : c, look.vest ? 0.86 : 0.74)} p={[0, -D.fore + r * 0.3, 0]} ink={false} shadow={false} /> : null}
-					<group position={[0, -D.fore + r * 0.05, 0]}>
-						<Hand look={look} p={p} side={side} q={handLocalQ(look, p, side, rigOf(look, p))} />
+										{/* knitted rib cuff: turns with a third of the wrist bend, the way a sleeve goes with the hand */}
+					<group position={[0, -D.fore + r * 0.05, 0]} quaternion={new THREE.Quaternion().slerp(swingOf(hq), 0.33)}>
+						<Part g={G.cyl(r * 1.0, r * 0.98, r * 0.55, low ? 8 : 28)} c={look.vest ? '#f2f2ee' : shade(c, 0.86)} p={[0, r * 0.25, 0]} ink={W * 0.8} />
+						{!low ? <Part g={cuffRib(r * 1.0, r * 0.34, 16)} c={shade(look.vest ? '#f2f2ee' : c, look.vest ? 0.86 : 0.74)} p={[0, r * 0.33, 0]} ink={false} shadow={false} /> : null}
 					</group>
+					{!look.noHands ? (
+						<group position={[0, -D.fore + r * 0.05, 0]}>
+							<Hand look={look} p={p} side={side} q={hq} />
+						</group>
+					) : null}
 				</group>
 			</group>
 		</group>
@@ -1340,12 +1367,10 @@ const Drips: React.FC<{t: number; top: number; R: number}> = ({t, top, R}) => {
 export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: number}> = ({look, pose, position, scale = 1}) => {
 	const r = rigOf(look, pose);
 	const D = r.D;
-	const sh = pose.shiver ?? 0;
-	const jx = sh ? Math.sin((pose.tearT ?? 0) * 40) * 0.004 * sh : 0;
 	return (
 		<group position={position} rotation={[0, pose.rotY ?? 0, 0]} scale={scale}>
 			{look.drips ? <Drips t={pose.tearT ?? 0} top={r.hipY - D.torso * 0.24} R={D.torsoW * 0.55} /> : null}
-			<group position={[jx, r.hipY, 0]}>
+			<group position={[0, r.hipY, 0]}>
 				<Leg look={look} leg={r.legs[0]} side={1} />
 				<Leg look={look} leg={r.legs[1]} side={-1} />
 				<group position={[0, -D.torso * 0.08, 0]} rotation={[r.L * 0.5, 0, 0]}>
