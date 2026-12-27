@@ -3,3 +3,5 @@ build_*
 out
 vo_src
 *.mp4
+public/*.wav
+public/*.mp3
