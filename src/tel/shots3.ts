@@ -64,7 +64,8 @@ export const SHOTS3: Shot[] = [
 		{t: W('T16', 'One,') - 0.25, k: 'cu', who: 'TESSA', side: -0.3, d: 1.3, fov: 42},
 	// four?
 	{t: four - 0.2, k: 'cam', pos: [-0.15, 1.35, 0.45], tgt: GHOST, fov: 40, push: 0.12},
-	{t: T('M12') + 0.2, k: 'cu', who: 'MILO', side: 0.3, fov: 42},
+	// "Did everybody see that?!" - Milo 3/4 front, between where he faces and where he points (the arm goes past the lens)
+	{t: T('M12') + 0.2, k: 'look', pos: [-0.45, 1.3, 0.78], to: 'MILO', fov: 44},
 	// flash again: no hand. A wet handprint on the couch, and Pip with her hands in her lap
 	{t: T('#flash2'), k: 'cam', pos: [-0.2, 1.4, -0.2], tgt: [-0.1, 0.85, 1.4], fov: 50, push: 0.1},
 	{t: T('T17') - 0.15, k: 'cu', who: 'TESSA', side: 0.3, d: 1.2, fov: 40},

@@ -21,6 +21,7 @@ import {SHOTS1} from './shots1';
 import {SHOTS2} from './shots2';
 import {SHOTS3} from './shots3';
 import {SHOTS4} from './shots4';
+import {TruckSet} from './truck';
 import {MILO_PHONE_AT, MILO_RING, SEEP_AT} from './b4';
 
 setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4]);
@@ -289,7 +290,20 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 		const noHands = f.n('noHands') > 0.5;
 	const drawKid = (a: Act) => <Kid key={a.key} look={noHands && a.key === 'PIP' ? {...a.look, noHands: true} : a.look} pose={a.pose} position={a.pos} scale={a.scale} />;
 	// Part 3: a 4th small pale hand raised from behind the couch (rises out of hiding, sinks back down)
-	const gh = f.n('ghostHand');
+		const gh = f.n('ghostHand');
+	// Part 4: Sam's memory of the drive up. Summer daylight in Uncle Ray's truck; the five of them, and no Pip
+	if (f.scene === 'truck') {
+		return (
+			<>
+				<color attach="background" args={['#bcdcf4']} />
+				<fog attach="fog" args={['#dbe8f2', 30, 130]} />
+				<TelLights day={1} />
+				<TruckSet t={t} />
+				<HeroCtx.Provider value>{f.acts.filter((a) => a.key !== 'PIP' && a.key !== 'PIPD').map(drawKid)}</HeroCtx.Provider>
+				<Lens k={0.03} ca={0.012} vig={0.5} sat={0.92} lift={0.07} exposure={1.12} contrast={0.26} vigColor="#f3e7d2" shadowTint="#7a5a3a" shadowK={0.03} danger={0} />
+			</>
+		);
+	}
 	return (
 		<>
 			<color attach="background" args={[camIn ? '#05070c' : '#1a2850']} />

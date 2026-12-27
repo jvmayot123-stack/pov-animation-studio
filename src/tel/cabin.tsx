@@ -461,7 +461,23 @@ const Fireplace: React.FC<{t: number; ember: number}> = ({t, ember}) => {
 			<TPart g={G.box(0.5, CAB.H - 1.22, 0.9)} m={stoneTall} p={[x + 0.25, 1.22 + (CAB.H - 1.22) / 2, zc]} ink={0.006} />
 			{/* mantel things: a stopped clock, two candle stubs, a jar of matches */}
 			<Part g={G.rbox(0.12, 0.2, 0.2, 0.03, 2)} c="#6e4a2c" p={[x + 0.44, 1.32, zc - 0.25]} ink={0.004} />
-			<mesh position={[x + 0.51, 1.34, zc - 0.25]} rotation={[0, Math.PI / 2, 0]} geometry={G.circle(0.065, 20)} material={mat('#efe6d0')} />
+			{/* the clock face (it reads as a clock, not a pale disc): brass rim, hour ticks, hands stopped at 3:33 */}
+			<group position={[x + 0.51, 1.34, zc - 0.25]} rotation={[0, Math.PI / 2, 0]}>
+				<mesh geometry={G.circle(0.065, 24)} material={mat('#d8c9a8')} />
+				<Part g={G.torus(0.066, 0.008, Math.PI * 2, 28)} c="#8a6a34" ink={0.003} shadow={false} />
+				{Array.from({length: 12}, (_, i) => {
+					const th = (i / 12) * Math.PI * 2;
+					const r = 0.052;
+					return <mesh key={i} position={[Math.sin(th) * r, Math.cos(th) * r, 0.002]} rotation={[0, 0, -th]} geometry={G.box(i % 3 ? 0.003 : 0.005, i % 3 ? 0.009 : 0.014, 0.002)} material={mat('#2a2018', {flat: true})} />;
+				})}
+				{[
+					[((3 + 33 / 60) / 12) * Math.PI * 2, 0.032, 0.007],
+					[(33 / 60) * Math.PI * 2, 0.048, 0.0045],
+				].map(([th, L, w], i) => (
+					<mesh key={'h' + i} position={[Math.sin(th) * L * 0.4, Math.cos(th) * L * 0.4, 0.004 + i * 0.001]} rotation={[0, 0, -th]} geometry={G.box(w, L, 0.002)} material={mat('#1c1612', {flat: true})} />
+				))}
+				<mesh position={[0, 0, 0.0065]} geometry={G.circle(0.006, 12)} material={mat('#8a6a34', {flat: true})} />
+			</group>
 			{[0.25, 0.45].map((dz, i) => (
 				<Part key={i} g={G.cyl(0.022, 0.024, 0.09 - i * 0.03, 10)} c="#efe6d0" p={[x + 0.44, 1.27 - i * 0.015, zc + dz]} ink={0.003} />
 			))}

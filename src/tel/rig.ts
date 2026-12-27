@@ -9,7 +9,7 @@ import {talkOf, talkSoft, shapeOf, nodOf, lineOf, speakEmo} from './plan';
 // scared face...). Fields persist until a later key changes them; changes blend smoothly. Walking and
 // running animate on their own from the distance covered. Everything is a pure function of t.
 // =====================================================================
-export type Post = 'stand' | 'sit' | 'kneel' | 'crouch' | 'fours';
+export type Post = 'stand' | 'sit' | 'kneel' | 'crouch' | 'fours' | 'bench'; // bench = on a seat, feet on the floor
 export type Emo = 'calm' | 'smile' | 'grin' | 'worried' | 'scared' | 'terror' | 'angry' | 'shock' | 'sad' | 'sly' | 'creepy' | 'pout' | 'focus' | 'bored' | 'cry' | 'relief';
 export type ArmK = 'rest' | 'lap' | 'hug' | 'mouth' | 'raise' | 'point' | 'cup' | 'phone' | 'lantern' | 'lanternUp' | 'reach' | 'grab' | 'push' | 'bang' | 'brace' | 'ear' | 'cross' | 'run' | 'hips' | 'wave' | 'hold' | 'plead' | 'none';
 export type Tgt = string | V3; // an actor key ('SAM'), an actor part ('SAM.ear', 'SAM.chest'), a named point, or a world point
@@ -215,15 +215,16 @@ const faceAt = (cc: Compiled, t: number): Face => {
 // ---------------------------------------------------------------------
 // posture: sit (on the heels) / kneel / crouch / stand / on all fours. Sit <-> stand goes through a crouch.
 // ---------------------------------------------------------------------
-type PostV = {sit: number; kneel: number; crouch: number; fours: number};
+type PostV = {sit: number; kneel: number; crouch: number; fours: number; bench: number};
 const PV: Record<Post, PostV> = {
-	stand: {sit: 0, kneel: 0, crouch: 0, fours: 0},
-	sit: {sit: 1, kneel: 0, crouch: 0, fours: 0},
-	kneel: {sit: 0, kneel: 1, crouch: 0, fours: 0},
-	crouch: {sit: 0, kneel: 0, crouch: 1, fours: 0},
-	fours: {sit: 0, kneel: 0, crouch: 0, fours: 1},
+	stand: {sit: 0, kneel: 0, crouch: 0, fours: 0, bench: 0},
+	sit: {sit: 1, kneel: 0, crouch: 0, fours: 0, bench: 0},
+	kneel: {sit: 0, kneel: 1, crouch: 0, fours: 0, bench: 0},
+	crouch: {sit: 0, kneel: 0, crouch: 1, fours: 0, bench: 0},
+	fours: {sit: 0, kneel: 0, crouch: 0, fours: 1, bench: 0},
+	bench: {sit: 0, kneel: 0, crouch: 0, fours: 0, bench: 1},
 };
-const mixPV = (a: PostV, b: PostV, u: number): PostV => ({sit: lerp(a.sit, b.sit, u), kneel: lerp(a.kneel, b.kneel, u), crouch: lerp(a.crouch, b.crouch, u), fours: lerp(a.fours, b.fours, u)});
+const mixPV = (a: PostV, b: PostV, u: number): PostV => ({sit: lerp(a.sit, b.sit, u), kneel: lerp(a.kneel, b.kneel, u), crouch: lerp(a.crouch, b.crouch, u), fours: lerp(a.fours, b.fours, u), bench: lerp(a.bench, b.bench, u)});
 const postAt = (cc: Compiled, t: number): PostV => {
 	const {cur, u} = segAt(cc.post, t);
 	const a = PV[cur.prev];
@@ -337,7 +338,7 @@ const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {p
 						const sw = run.st > 0.05 ? -0.42 * run.st * Math.sin(run.ph) * side * -1 : 0;
 			const stand: ArmOut = {arm: [0.04 + sw, 0.08], elbow: 0.25 + 0.25 * run.st * Math.max(0, side * Math.sin(run.ph)), open: 0.55};
 			// hands come onto the knees as the body goes down: blended, never switched (a switch popped the arm)
-			const lowW = ease(clamp01(Math.max(((base.sit ?? 0) - 0.3) / 0.4, ((base.kneel ?? 0) - 0.3) / 0.4, ((base.crouch ?? 0) - 0.35) / 0.4)));
+			const lowW = ease(clamp01(Math.max(((base.sit ?? 0) - 0.3) / 0.4, ((base.kneel ?? 0) - 0.3) / 0.4, ((base.crouch ?? 0) - 0.35) / 0.4, ((base.bench ?? 0) - 0.3) / 0.4)));
 			if (lowW <= 0) return stand;
 			const low = pick(ik(a, base, side, bodyPt(a, [side * 0.085, -0.03, 0.17 + 0.05 * (base.crouch ?? 0)]), 0.55));
 			return lowW >= 1 ? low : blendArm(stand, low, lowW);
@@ -542,7 +543,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 				const run = m.run ? 1 : 0;
 		const still = !!c.still;
 		const seedF = hash(c.key.length * 5.3 + c.key.charCodeAt(0) * 0.7);
-		const upright = (1 - pv.sit) * (1 - pv.kneel) * (1 - pv.fours) * (1 - pv.crouch);
+		const upright = (1 - pv.sit) * (1 - pv.kneel) * (1 - pv.fours) * (1 - pv.crouch) * (1 - pv.bench);
 		const sp = (tt: number) => posAt(cc, tt).speed;
 		// turning on the spot: people step their feet round instead of spinning on them
 		const rate = Math.abs(wrapPi(yaw - yawAt(cc, t - 0.1, m.p))) / 0.1;
@@ -559,7 +560,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const leanWalk = still ? 0 : Math.max(-0.08, Math.min(0.11, acc * 0.05)) + 0.05 * stW * (1 - run);
 		// getting up / getting down: the chest goes forward over the feet in the middle of it
 		const ps = segAt(cc.post, t);
-		const lowP = (q: Post) => q === 'sit' || q === 'kneel';
+		const lowP = (q: Post) => q === 'sit' || q === 'kneel' || q === 'bench';
 		const leanPost = lowP(ps.cur.prev) !== lowP(ps.cur.v) && ps.cur.prev !== 'fours' && ps.cur.v !== 'fours' ? 0.34 * Math.sin(Math.PI * ps.u) : 0;
 		// standing still is never still: a slow weight shift and a little drift
 		const idle = still ? 0 : (1 - clamp01(m.speed / 0.2)) * (1 - turnK);
@@ -585,8 +586,9 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const pose: KidPose = {
 			rotY: yaw,
 			walkPh: ph,
-			stride: st * (1 - pv.sit) * (1 - pv.kneel),
+			stride: st * (1 - pv.sit) * (1 - pv.kneel) * (1 - pv.bench),
 			sit: pv.sit,
+			bench: pv.bench,
 			kneel: pv.kneel,
 			crouch: pv.crouch,
 			fours: pv.fours,
@@ -670,7 +672,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		let jolt = 0;
 		for (const s of startles) if (!s.who || s.who.includes(c.key)) jolt = Math.max(jolt, kick(t, s.t, 0.08, 0.7) * (s.k ?? 1));
 		if (a.still) jolt = 0;
-				const up = (1 - (base.sit ?? 0)) * (1 - (base.kneel ?? 0)) * (1 - (base.fours ?? 0));
+				const up = (1 - (base.sit ?? 0)) * (1 - (base.kneel ?? 0)) * (1 - (base.fours ?? 0)) * (1 - (base.bench ?? 0));
 		let pose: KidPose = {
 			...base,
 			twist,

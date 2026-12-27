@@ -3,6 +3,8 @@ import {T} from './plan';
 import {PartData, jump} from './data';
 import {CLOSET_IN, KEYHOLE, LAN_MID} from './stage';
 import {CAB} from './cabin';
+import {DRIVER, truckSeat, truckSitY} from './truckpos';
+import {SCALE} from './cast';
 
 // =====================================================================
 // PART 4 "Only Five Left": Sam lets them lock him in the closet. Inside, by his phone light: scratches all the
@@ -52,6 +54,19 @@ const tEye = T('#eye');
 const tOpen = T('#door_open');
 const NOT_PIP = ['SAM', 'TESSA', 'MILO', 'JADA', 'BEN'];
 const tPick = T('#phone_pick');
+// ---- P4d: the window, the truck memory, choice 4 ----
+const tVidE = T('#video_splash e'); // back in the room
+const tWin = T('#window_scare');
+const tFl = tWin + 0.2; // the lightning
+const tTr = T('#truck') + 0.35; // into the memory (under the white fade)
+const tTrE = T('#truck_end') + 0.75; // back to the cabin (under the fade)
+const tCh4 = T('#chose4');
+const PIP_WIN: V3 = [-0.4, 0, -2.02]; // at the lake window, her back to the room
+const PIPD_WIN: V3 = [-0.4, 0, -3.15]; // her "reflection": the drowned girl just outside the glass, facing in
+// on the back bench of the truck: thighs on the cushion, feet on the floor, hands in the lap
+const SIT = (who: string) => ({post: 'bench' as const, y: truckSitY(SCALE[who] ?? 1), face: 0, L: 'lap' as const, R: 'lap' as const, lean: 0});
+const AHEAD: V3 = [0, 1.2, 3]; // the road ahead, through the windscreen
+const OUTSIDE: V3 = [-3, 1.0, -0.6]; // something out the side window
 // after the door: the huddle round Ben and Milo's phone (Pip backs off to the couch with the lantern)
 const BEN_PICK: V3 = [-0.92, 0, -0.42];
 const H_T: V3 = [-0.4, 0, -0.2];
@@ -130,7 +145,21 @@ export const P4: PartData = {
 			// over to Ben and the phone
 			{t: T('J12e') - 0.5, pos: [1.68, 0, 0.62], look: 'BEN', emo: 'worried'},
 			{t: T('J12e') + 0.3, pos: H_S, look: 'BEN'},
-			{t: T('J13') - 0.4, face: 'BEN', look: 'BEN.hand', dur: 0.5},
+						{t: T('J13') - 0.4, face: 'BEN', look: 'BEN.hand', dur: 0.5},
+			// back from the video: Ben looks up... then Pip is standing at the lake window
+			{t: tVidE + 0.1, look: 'BEN', emo: 'scared'},
+			{t: tWin - 0.35, look: 'PIP', emo: 'worried', dur: 0.4},
+			{t: tFl + 0.05, emo: 'terror', dur: 0.15},
+			{t: tFl + 1.3, emo: 'scared'},
+			// the memory: summer, the five of them in the back of Uncle Ray's truck, laughing
+			jump(tTr, truckSeat(2), {...SIT('SAM'), look: 'MILO', emo: 'smile'}),
+			{t: tTr + 2.4, look: AHEAD, emo: 'smile', dur: 0.5},
+			{t: tTr + 3.6, look: DRIVER, dur: 0.5},
+			{t: tTr + 6.6, look: AHEAD, dur: 0.6},
+			// back in the dark: there were only five of them in that truck
+			jump(tTrE, H_S, {post: 'stand', y: 0, face: 'PIP', look: 'PIP', emo: 'terror', L: 'rest', R: 'rest', lean: 0}),
+			// "You chose: CALL UNCLE RAY" - his phone comes out
+			{t: tCh4 + 0.3, R: 'phone', look: 'SAM.hand', emo: 'focus', dur: 0.5},
 		],
 		TESSA: [
 			// she follows him across (round the east side of the ring) to shut the door on him
@@ -164,7 +193,15 @@ export const P4: PartData = {
 			// over to Ben and the phone
 			{t: T('J12e'), pos: [1.62, 0, 0.75], look: 'BEN', emo: 'worried'},
 			{t: T('J12e') + 1.0, pos: H_T, look: 'BEN'},
-			{t: T('J13') - 0.2, face: 'BEN', look: 'BEN.hand', dur: 0.5},
+						{t: T('J13') - 0.2, face: 'BEN', look: 'BEN.hand', dur: 0.5},
+			{t: tVidE + 0.2, look: 'BEN', emo: 'scared'},
+			{t: tWin - 0.25, look: 'PIP', dur: 0.4},
+			{t: tFl + 0.05, L: 'hug', emo: 'terror', dur: 0.2},
+			{t: tFl + 1.6, emo: 'scared'},
+			jump(tTr, truckSeat(3), {...SIT('TESSA'), look: 'MILO', emo: 'grin'}),
+			{t: tTr + 3.2, look: DRIVER, emo: 'grin', dur: 0.5},
+			{t: tTr + 6.4, look: AHEAD, emo: 'smile', dur: 0.6},
+			jump(tTrE, H_T, {post: 'stand', y: 0, face: 'PIP', look: 'PIP', emo: 'scared', L: 'hug', R: 'rest', lean: 0}),
 		],
 		JADA: [
 			// out of Sam's way
@@ -184,7 +221,17 @@ export const P4: PartData = {
 			// to Ben: "Play it."
 						{t: T('B06') - 0.9, pos: [-0.7, 0, -1.15], look: 'BEN', L: 'rest', emo: 'worried'},
 			{t: T('B06') + 0.1, pos: H_J, look: 'BEN'},
-			{t: T('J13') - 0.3, face: 'BEN', look: 'BEN.hand', emo: 'focus', dur: 0.5},
+						{t: T('J13') - 0.3, face: 'BEN', look: 'BEN', emo: 'focus', dur: 0.5},
+			{t: T('J13e') + 0.1, look: 'BEN.hand', dur: 0.3},
+			{t: tVidE + 0.15, look: 'BEN', emo: 'scared'},
+			{t: tWin - 0.2, look: 'PIP', dur: 0.4},
+			{t: tFl + 0.05, emo: 'terror', dur: 0.15},
+			{t: tFl + 1.5, emo: 'scared'},
+			jump(tTr, truckSeat(1), {...SIT('JADA'), look: 'BEN', emo: 'smile'}),
+			{t: tTr + 1.8, look: 'MILO', emo: 'grin', dur: 0.5},
+			{t: tTr + 3.3, look: DRIVER, dur: 0.5},
+			{t: tTr + 5.9, look: AHEAD, emo: 'smile', dur: 0.6},
+			jump(tTrE, H_J, {post: 'stand', y: 0, face: 'PIP', look: 'PIP', emo: 'scared', L: 'rest', R: 'rest', lean: 0}),
 		],
 		MILO: [
 			{t: T('S20') + 0.2, look: 'SAM', emo: 'worried'},
@@ -203,7 +250,12 @@ export const P4: PartData = {
 									{t: W('M14', 'cold') + 0.2, look: M_FLOOR, emo: 'terror', dur: 0.4},
 						{t: tScream - 0.05, y: -1.6, dur: 0.6, L: 'raise', emo: 'terror'},
 			{t: tScream + 0.4, R: 'rest', dur: 0.15},
-			{t: tScream + 0.62, hide: true},
+						{t: tScream + 0.62, hide: true},
+			jump(tTr, truckSeat(4), {...SIT('MILO'), hide: false, look: 'SAM', emo: 'grin'}),
+			{t: tTr + 2.0, look: 'TESSA', dur: 0.5},
+			{t: tTr + 3.5, look: DRIVER, emo: 'grin', dur: 0.5},
+			{t: tTr + 6.2, look: AHEAD, emo: 'smile', dur: 0.6},
+			{t: tTrE, hide: true},
 		],
 		BEN: [
 			{t: T('S20') + 0.5, look: 'SAM', emo: 'worried', L: 'rest', R: 'rest'},
@@ -224,7 +276,18 @@ export const P4: PartData = {
 			{t: tPick + 1.0, post: 'stand', dur: 0.55},
 			{t: T('B06'), look: 'BEN.hand', emo: 'shock'},
 			{t: T('J13'), look: 'JADA', emo: 'scared'},
-			{t: T('J13e') + 0.25, look: 'BEN.hand', emo: 'worried'},
+						{t: T('J13e') + 0.25, look: 'BEN.hand', emo: 'worried'},
+			// he turns to Sam with the phone still up, then looks up from it on 'water' (faces the lens the whole line)
+			{t: T('B07') - 0.3, face: 'SAM', look: 'SAM', emo: 'shock', dur: 0.5},
+			{t: W('B07', 'floor.') + 0.45, look: 'BEN.hand', dur: 0.22},
+			{t: W('B07', 'It') - 0.22, look: 'SAM', dur: 0.2},
+			{t: W('B07', 'water.') - 0.2, emo: 'terror', dur: 0.3},
+			{t: tWin - 0.3, look: 'PIP', dur: 0.4},
+			jump(tTr, truckSeat(0), {...SIT('BEN'), look: OUTSIDE, emo: 'calm'}),
+			{t: tTr + 1.6, look: 'JADA', emo: 'grin', dur: 0.5},
+			{t: tTr + 3.4, look: DRIVER, emo: 'grin', dur: 0.5},
+			{t: tTr + 6.0, look: AHEAD, emo: 'smile', dur: 0.6},
+			jump(tTrE, BEN_PICK, {post: 'stand', y: 0, face: 'PIP', look: 'PIP', emo: 'terror', L: 'rest', R: 'phone', lean: 0}),
 		],
 		PIP: [
 			{t: T('S20') + 0.3, look: 'SAM', emo: 'smile'},
@@ -253,8 +316,15 @@ export const P4: PartData = {
 			{t: T('J12'), look: 'JADA', emo: 'sly'},
 			// "...why were we ever six?" she backs off toward the couch, the lantern low, still smiling
 			{t: W('J12', 'wait') + 0.3, pos: P_BACK, back: true, dur: 2.2, look: 'JADA', emo: 'smile'},
-			{t: T('B06'), look: 'BEN', emo: 'sly'},
+						{t: T('B06'), look: 'BEN', emo: 'sly'},
+			// while they watch the video she goes to the lake window and stands looking out
+			jump(tVidE - 5.5, PIP_WIN, {face: Math.PI, look: [-0.4, 1.0, -3.4], R: 'lantern', L: 'rest', emo: 'calm', lean: 0}),
+			// after the flash she turns round to them, sweet as ever
+			{t: tFl + 1.25, face: 'SAM', look: 'SAM', emo: 'smile', dur: 0.7},
+			{t: tTr, hide: true}, // she was never in that truck
+			{t: tTrE, hide: false},
 		],
+		PIPD: [jump(tFl - 0.06, PIPD_WIN, {hide: false, face: 0, y: 0.28}), {t: tFl + 0.55, hide: true}],
 	},
 	lantern: [
 		{t: tOut, on: 0, d: 0.12},
@@ -312,7 +382,15 @@ export const P4: PartData = {
 		{t: tScream, k: 'danger', v: 0.45, d: 0.2},
 		{t: tEye + 0.1, k: 'danger', v: 0.55, d: 0.2},
 		{t: T('P15') + 0.8, k: 'danger', v: 0, d: 3},
-		{t: T('T20'), k: 'fear', v: 0.85, d: 2},
+				{t: T('T20'), k: 'fear', v: 0.85, d: 2},
+		{t: tWin, k: 'fear', v: 1, d: 0.3},
+		{t: tFl, k: 'danger', v: 0.6, d: 0.1},
+		{t: tFl + 0.6, k: 'danger', v: 0, d: 2.5},
+		{t: tTrE, k: 'fear', v: 0.9, d: 0.001},
+	],
+	scenes: [
+		{t: tTr, s: 'truck'},
+		{t: tTrE, s: 'cabin'},
 	],
 	startles: [
 		{t: tFlick + 0.06, who: ['SAM'], k: 0.4},
@@ -321,7 +399,8 @@ export const P4: PartData = {
 		{t: tScream, who: ['SAM', 'TESSA', 'JADA', 'BEN'], k: 0.9},
 		{t: tEye + 0.12, who: ['SAM'], k: 1},
 		{t: T('P15') + 0.05, who: ['SAM'], k: 0.6},
-		{t: tOpen + 0.1, who: ['SAM'], k: 0.4},
+				{t: tOpen + 0.1, who: ['SAM'], k: 0.4},
+		{t: tFl + 0.04, who: ['SAM', 'TESSA', 'JADA', 'BEN'], k: 1},
 	],
 };
 export const MILO_PHONE_AT = MILO_PHONE;

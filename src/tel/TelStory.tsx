@@ -220,6 +220,21 @@ const KeyholeMask: React.FC<{t: number}> = ({t}) => {
 	);
 };
 // ---------- the phone video (Part 4): glitch in, the splash (white water + drops on the lens), a short cut-off ----------
+// Part 4: Sam's memory of the drive up. Fades in from white, soft warm edges, fades back out to white
+const memIn = () => T('#truck') + 0.35;
+const memOut = () => T('#truck_end') + 0.75;
+const inMemory = (t: number) => t >= memIn() && t < memOut();
+const MemoryFx: React.FC<{t: number}> = ({t}) => {
+	const a = T('#truck');
+	const b = T('#truck_end');
+	const w = Math.max(interpolate(t, [a, a + 0.3, a + 0.42, a + 1.1], [0, 1, 1, 0], clamp), interpolate(t, [b, b + 0.7, b + 0.8, b + 1.3], [0, 1, 1, 0], clamp));
+	return (
+		<>
+			{inMemory(t) ? <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(255,250,236,0) 52%, rgba(255,246,226,0.6) 100%)'}} /> : null}
+			{w > 0.002 ? <AbsoluteFill style={{background: '#fffaf0', opacity: w}} /> : null}
+		</>
+	);
+};
 const VideoFx: React.FC<{t: number}> = ({t}) => {
 	const s = T('#video');
 	const e = T('#video_splash e');
@@ -305,7 +320,9 @@ const sceneTime = (t: number) => {
 };
 const filterAt = (t: number) => {
 	// Milo's phone video: flatter, colder, a cheap little sensor
-	if (t >= T('#video') && t < T('#video_splash e')) return 'contrast(1.12) saturate(0.7) brightness(1.08)';
+		if (t >= T('#video') && t < T('#video_splash e')) return 'contrast(1.12) saturate(0.7) brightness(1.08)';
+	// the memory: soft, faded summer colours
+	if (inMemory(t)) return 'sepia(0.26) saturate(0.84) brightness(1.05) contrast(0.93)';
 	for (let i = 1; i <= 5; i++) {
 		const e = ev('choice' + i);
 		if (e && t >= e.s && t <= e.e) {
@@ -332,10 +349,11 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 			) : null}
 			<OpenFade t={t} />
 						<KeyholeMask t={t} />
-						<VideoFx t={t} />
+												<VideoFx t={t} />
+						<MemoryFx t={t} />
 			<PhoneVideo t={t} />
-						{t >= T('#video') && t < T('#video_splash e') ? null : <Heart t={t} />}
-			{t >= T('#video') && t < T('#video_splash e') ? null : <Timer t={t} />}
+						{(t >= T('#video') && t < T('#video_splash e')) || inMemory(t) ? null : <Heart t={t} />}
+			{(t >= T('#video') && t < T('#video_splash e')) || inMemory(t) ? null : <Timer t={t} />}
 			<Title t={t} />
 			<PartCard t={t} />
 			<ChoiceCard t={t} />

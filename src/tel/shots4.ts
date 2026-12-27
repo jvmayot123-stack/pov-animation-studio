@@ -75,5 +75,30 @@ export const SHOTS4: Shot[] = [
 	// "Milo's phone. It was recording."
 			{t: T('B06') - 0.1, k: 'look', pos: [-0.6, 0.98, -1.38], to: 'BEN', fov: 44}, // low and in front: he's looking down at the screen
 	// "Play it." over Ben's shoulder, the screen and the faces round it
-			{t: T('J13') - 0.15, k: 'cam', pos: [-1.25, 1.9, 0.15], tgt: [-0.72, 0.8, -0.72], fov: 46},
+			{t: T('J13') - 0.15, k: 'look', pos: [-0.74, 1.28, -0.8], to: 'JADA', fov: 44}, // Jada front 3/4, from beside Ben
+	// ---- P4d ----
+	// back from the video: "The floor... it turned into water." Ben from the front, the phone glow on his face
+	// B07: Ben, front 3/4 from beside Sam (he turns to Sam, so he talks toward the lens)
+	{t: T('#video_splash e'), k: 'look', pos: [-0.22, 1.24, -0.98], to: 'BEN', fov: 44},
+	// Pip at the lake window, her back to them... lightning: in the glass, a drowned girl with no face
+	// Pip at the lake window, small in the frame (a little girl in a raincoat)... and in the glass, the one without a face
+	{t: T('#window_scare') - 0.16, k: 'cam', pos: [0.6, 1.02, -0.62], tgt: [-0.28, 1.02, -2.6], fov: 34, push: 0.08},
+	// the four of them, frozen (from beside the window)
+	{t: T('#window_scare') + 1.09, k: 'cam', pos: [0.3, 1.45, -2.2], tgt: [-0.55, 1.0, -0.4], fov: 54},
+	// she turns round, all smiles ("For one second... in the window... Pip didn't have a face.")
+	{t: T('#window_scare') + 2.34, k: 'look', pos: [-0.12, 1.15, -0.95], pos2: [-0.18, 1.12, -1.1], to: 'PIP', fov: 40, dur: 5.0},
+	// THE TRUCK: summer, the drive up. The five of them squished in the back (from up by the roof, over the front seats)
+	// the memory. A: the five squished along the bench, from the passenger corner
+	{t: T('#truck') + 0.33, k: 'cam', pos: [-1.18, 1.12, 0.32], pos2: [-1.12, 1.1, 0.22], tgt: [0.45, 0.94, -0.6], fov: 48, dur: 3.4},
+	// "Five of us squished in the back..." counting the faces: one, two, three, four, five
+	// B: 'Five of us...' counted across the faces
+	{t: W('S27', 'truck') + 0.27, k: 'cam', pos: [0, 1.12, 0.42], tgt: [-0.75, 1.07, -0.55], tgt2: [0.75, 1.07, -0.55], fov: 50, dur: 2.4},
+	// "I couldn't remember Pip in the truck."
+	// C: all five from the front, a slow push (no room on that bench for a sixth)
+	{t: W('S27', 'I', 1) - 0.2, k: 'cam', pos: [0, 1.14, 0.62], pos2: [0, 1.12, 0.46], tgt: [0, 0.92, -0.55], fov: 62, dur: 2.8},
+	// back in the dark cabin: Sam (and choice 4 over him)
+	// back in the dark: Sam staring at Pip (from the window side, nobody between)
+	{t: T('#truck_end') + 0.73, k: 'look', pos: [-0.12, 1.22, -1.42], to: 'SAM', fov: 40},
+	// "You chose: CALL UNCLE RAY" - his phone comes out
+	{t: T('#chose4'), k: 'cu', who: 'SAM', side: -0.3, d: 1.35, fov: 40},
 ];
