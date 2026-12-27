@@ -41,13 +41,13 @@ export const SHOTS2: Shot[] = [
 	{t: T('#pip_leaves'), k: 'cam', pos: [4.45, 1.22, 1.08], tgt: [1.6, 0.82, 0.78], fov: 50},
 	{t: T('T10') - 0.1, k: 'cu', who: 'TESSA', side: 0.4, fov: 40},
 	// KNOCK KNOCK KNOCK
-	{t: T('#knock1'), k: 'cam', pos: [-0.45, 1.9, -1.1], tgt: [-1.1, 1.05, 2.6], fov: 46, hh: 0.5},
+	{t: T('#knock1'), k: 'cam', pos: [0.7, 1.75, -0.9], tgt: [-1.1, 1.05, 2.6], fov: 44},
 	{t: T('#knock1') + 1.6, k: 'cam', pos: [-1.22, 1.45, 2.08], tgt: [0.05, 0.95, 0.0], fov: 52},
 	// ...everyone turns, slowly, to look at YOU
 	{t: T('#turn') - 0.1, k: 'cam', pos: [1.6, 1.5, -0.95], tgt: [-0.35, 1.0, 0.45], fov: 48, push: 0.08},
 	{t: T('S10') + 0.6, k: 'cu', who: 'SAM', side: 0.15, d: 1.1, fov: 38, push: 0.12},
 	{t: T('M09') - 0.15, k: 'cu', who: 'MILO', side: 0.3, fov: 40},
-	{t: T('S11') - 0.25, k: 'cu', who: 'SAM', side: -0.2, d: 1.2, fov: 42, hh: 0.4},
+	{t: T('S11') - 0.25, k: 'cu', who: 'SAM', side: -0.2, d: 1.2, fov: 42},
 	{t: T('T11') - 0.15, k: 'cu', who: 'TESSA', side: 0.3, fov: 40},
 	{t: T('J08') - 0.15, k: 'cu', who: 'JADA', side: -0.25, fov: 40},
 	// Tessa creeps to the door
@@ -58,7 +58,7 @@ export const SHOTS2: Shot[] = [
 	{t: T('M10') - 0.15, k: 'cu', who: 'MILO', side: 0.2, fov: 40},
 	{t: T('J09') - 0.15, k: 'cu', who: 'JADA', side: 0.3, fov: 40, push: 0.08},
 	// the knob rattles
-	{t: T('#rattle'), k: 'cam', pos: [-0.72, 1.05, 1.95], tgt: [-0.75, 1.0, 2.6], fov: 40, hh: 0.6},
+	{t: T('#rattle'), k: 'cam', pos: [-0.72, 1.05, 1.95], tgt: [-0.75, 1.0, 2.6], fov: 40},
 	{t: T('S13') - 0.05, k: 'cam', pos: [-1.25, 1.5, 2.05], tgt: [0.05, 0.95, 0.0], fov: 52},
 	// tap... tap... a small wet hand on the west window
 	{t: T('#tap'), k: 'cam', pos: [-1.55, 1.42, 1.25], tgt: [-3.2, 1.38, 1.22], fov: 40, push: 0.14},

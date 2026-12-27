@@ -181,7 +181,7 @@ const Window: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; flash: num
 	</group>
 );
 // plank door hinged at one side. `open` in radians (+ swings into the room side given by `swing`).
-export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?: number; hinge?: 1 | -1; swing?: 1 | -1; face?: THREE.Material; back?: THREE.Material; shake?: number; t?: number; keyhole?: boolean; plainFace?: boolean}> = ({
+export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?: number; hinge?: 1 | -1; swing?: 1 | -1; face?: THREE.Material; back?: THREE.Material; shake?: number; t?: number; keyhole?: boolean; plainFace?: boolean; decor?: React.ReactNode; eye?: number}> = ({
 	c,
 	w,
 	h,
@@ -193,8 +193,10 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 	back,
 	shake = 0,
 	t = 0,
-		keyhole = true,
+				keyhole = true,
 	plainFace = false,
+	decor,
+	eye = 0,
 }) => {
 	const th = 0.05;
 	const fm = face ?? boardMat('#6b4529', 4, w, h);
@@ -210,7 +212,8 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 						<mesh geometry={G.box(w - 0.01, h - 0.01, th)} material={mat('#4a2e1a')} castShadow receiveShadow />
 						<mesh position={[0, 0, th / 2 + 0.001]} geometry={G.plane(w - 0.012, h - 0.012)} material={fm} />
 						<mesh position={[0, 0, -th / 2 - 0.001]} rotation={[0, Math.PI, 0]} geometry={G.plane(w - 0.012, h - 0.012)} material={bm} />
-						<mesh geometry={G.box(w - 0.01, h - 0.01, th)} material={setInk(0.006)} />
+												<mesh geometry={G.box(w - 0.01, h - 0.01, th)} material={setInk(0.006)} />
+						{decor ? <group position={[0, 0, th / 2]}>{decor}</group> : null}
 						{/* Z brace on both faces */}
 						{(plainFace ? [-1] : [1, -1]).map((sd) => (
 							<group key={sd} position={[0, 0, sd * (th / 2 + 0.012)]}>
@@ -226,7 +229,15 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 								{keyhole ? (
 									<>
 										<mesh position={[0, -0.075, -sd * 0.011]} rotation={[0, sd > 0 ? 0 : Math.PI, 0]} geometry={G.circle(0.009, 12)} material={mat('#050403', {flat: true})} />
-										<mesh position={[0, -0.09, -sd * 0.011]} rotation={[0, sd > 0 ? 0 : Math.PI, 0]} geometry={G.plane(0.008, 0.022)} material={mat('#050403', {flat: true})} />
+																				<mesh position={[0, -0.09, -sd * 0.011]} rotation={[0, sd > 0 ? 0 : Math.PI, 0]} geometry={G.plane(0.008, 0.022)} material={mat('#050403', {flat: true})} />
+										{/* someone's eye on the other side, seen through the keyhole (face side only) */}
+										{sd > 0 && eye > 0.01 ? (
+											<group position={[0, -0.075, -sd * 0.011 + 0.0012]}>
+												<mesh scale={[1, 0.7 * Math.min(1, eye * 1.4), 1]} geometry={G.circle(0.0085, 16)} material={mat('#c9d2cf', {flat: true})} />
+												<mesh position={[0.0008, 0, 0.0004]} geometry={G.circle(0.0045, 16)} material={mat('#6f8a90', {flat: true})} />
+												<mesh position={[0.0008, 0, 0.0008]} geometry={G.circle(0.0021, 12)} material={mat('#020202', {flat: true})} />
+											</group>
+										) : null}
 									</>
 								) : null}
 							</group>
@@ -550,7 +561,82 @@ const CoatHooks: React.FC = () => {
 };
 
 // ---------- closet, hallway, bathroom ----------
-const Closet: React.FC<{open: number; t: number}> = ({open, t}) => {
+// small-finger scratches all the way down the inside of the closet door, and at the very bottom a carved name.
+// Local door space: origin at the door's middle, +z out of the face (into the closet), y up.
+const ClosetScratches: React.FC<{h: number}> = ({h}) => {
+	const dark = mat('#1a0f08');
+	const lip = mat('#a8845a');
+	const z = 0.004;
+	const out: React.ReactNode[] = [];
+	// clusters of 3-4 strokes: [x, y top (from the floor), length, angle]
+	const sets: [number, number, number, number][] = [
+		[-0.22, 1.12, 0.42, 0.06],
+		[0.05, 1.0, 0.5, -0.04],
+		[-0.05, 0.62, 0.38, 0.1],
+		[0.2, 0.78, 0.46, -0.08],
+		[-0.25, 0.5, 0.3, -0.05],
+		[0.12, 0.42, 0.28, 0.07],
+		[-0.12, 0.3, 0.22, 0.03],
+	];
+	sets.forEach(([x, top, len, a], si) => {
+		const n = si % 2 ? 3 : 4;
+		for (let j = 0; j < n; j++) {
+			const l = len * (0.8 + 0.3 * hash(si * 7 + j));
+			const cx = x + j * 0.018 + Math.sin(a) * l * 0.5;
+			const cy = -h / 2 + top - l / 2 + (hash(si * 3 + j) - 0.5) * 0.02;
+			out.push(
+				<group key={`s${si}_${j}`} position={[cx, cy, z]} rotation={[0, 0, a + (hash(si + j * 5) - 0.5) * 0.05]}>
+					<mesh position={[0.0016, 0, -0.0005]} geometry={G.plane(0.0022, l * 1.01)} material={lip} />
+					<mesh geometry={G.plane(0.0035, l)} material={dark} />
+				</group>,
+			);
+		}
+	});
+	// "PIP", carved small near the floor: [x, y, w, hgt] strokes in metres
+	const L = 0.06;
+	const k = 0.0065;
+	const P = (x0: number): [number, number, number, number][] => [
+		[x0, 0, k, L],
+		[x0, L - k, 0.032, k],
+		[x0 + 0.032 - k, L / 2, k, L / 2],
+		[x0, L / 2, 0.032, k],
+	];
+	const strokes = [...P(-0.07), [0.0, 0, k, L] as [number, number, number, number], ...P(0.03)];
+	strokes.forEach(([sx, sy, sw, sh], i) => {
+		const cx = sx + sw / 2 - 0.02;
+		const cy = -h / 2 + 0.1 + sy + sh / 2;
+		out.push(
+			<group key={'p' + i} position={[cx, cy, z]}>
+				<mesh position={[0.0015, -0.0015, -0.0005]} geometry={G.plane(sw + 0.002, sh + 0.002)} material={lip} />
+				<mesh geometry={G.plane(sw, sh)} material={dark} />
+			</group>,
+		);
+	});
+	return <group>{out}</group>;
+};
+// a small, grey-blue child's hand, wet: palm + four fingers + thumb, fingers along +y, palm facing +z
+const WetHand: React.FC<{curl?: number}> = ({curl = 0.2}) => (
+	<group>
+		<Part g={G.rbox(0.055, 0.06, 0.02, 0.008, 2)} c="#8fa3a8" p={[0, 0, 0]} ink={0.004} />
+		{[-0.0195, -0.0065, 0.0065, 0.0195].map((fx, i) => {
+			const l = [0.034, 0.042, 0.04, 0.032][i];
+			return (
+				<group key={i} position={[fx, 0.03, 0]} rotation={[-curl * (0.6 + i * 0.1), 0, (fx > 0 ? -1 : 1) * 0.06]}>
+					<Part g={G.capsule(0.0062, l, 8)} c="#8fa3a8" p={[0, l / 2 + 0.004, 0]} ink={0.003} />
+					<Part g={G.sphere(0.004, 6)} c="#5d6e72" p={[0, l + 0.007, 0.004]} ink={false} />
+				</group>
+			);
+		})}
+		<group position={[0.03, -0.006, 0.004]} rotation={[0, 0, -0.9]}>
+			<Part g={G.capsule(0.0068, 0.026, 8)} c="#8fa3a8" p={[0, 0.016, 0]} ink={0.003} />
+		</group>
+		{/* drips */}
+		{[0, 1, 2].map((i) => (
+			<Part key={'d' + i} g={G.sphere(0.0035, 6)} c="#3a4a50" p={[-0.02 + i * 0.02, -0.035 - i * 0.006, 0.004]} s={[1, 1.6, 1]} ink={false} />
+		))}
+	</group>
+);
+const Closet: React.FC<{open: number; t: number; seep?: number; hand?: number; eye?: number}> = ({open, t, seep = 0, hand = 0, eye = 0}) => {
 	const [x0, x1] = CAB.closet.x;
 	const [, z1] = CAB.closet.z;
 	const H = CAB.HH;
@@ -571,7 +657,27 @@ const Closet: React.FC<{open: number; t: number}> = ({open, t}) => {
 			))}
 			<Part g={G.cyl(0.012, 0.012, 1.3, 8)} c="#a88a5a" p={[x1 - 0.12, 0.66, z1 - 0.1]} r={[0.12, 0, -0.1]} ink={0.003} />
 			<Part g={G.cone(0.1, 0.24, 10)} c="#c9a04a" p={[x1 - 0.06, 0.12, z1 - 0.18]} r={[Math.PI, 0, 0]} ink={0.004} />
-			<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telInsideM', TT.rulesDoor())} back={boardMat('#6b4529', 4, 0.8, 2.0)} plainFace />
+						<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telInsideM', TT.rulesDoor())} back={boardMat('#6b4529', 4, 0.8, 2.0)} plainFace decor={<ClosetScratches h={CAB.closetDoor.y[1]} />} eye={eye} />
+			{/* black lake water seeping up through the floorboards from the back corner (Part 4) */}
+			{seep > 0.01 ? (
+				<group position={[x0 + 0.28, 0.004, z1 - 0.3]}>
+					{[
+						[0, 0, 0.34],
+						[0.22, 0.18, 0.26],
+						[-0.05, -0.28, 0.3],
+						[0.3, -0.36, 0.22],
+					].map(([dx, dz, r], i) => {
+						const k = clamp01(seep * 1.6 - i * 0.18);
+						return k > 0 ? <mesh key={i} position={[dx * Math.min(1, seep * 1.3), i * 0.0006, dz * Math.min(1, seep * 1.3)]} rotation={[-Math.PI / 2, 0, 0]} scale={k} geometry={G.circle(r, 24)} material={mat('#05090c', {sheen: true})} /> : null;
+					})}
+				</group>
+			) : null}
+			{/* the hand: up out of the water by the feet, fingers reaching toward the door (Part 4) */}
+			{hand > 0.01 ? (
+				<group position={[x0 + 0.62, -0.06 + 0.1 * hand, CAB.Z1 + 0.32]} rotation={[-0.55, 0.35, 0]}>
+					<WetHand curl={0.15 + 0.45 * hand} />
+				</group>
+			) : null}
 		</group>
 	);
 };
@@ -816,12 +922,15 @@ export type CabinProps = {
 	prints?: number; // wet footprints from the back door to the rug, 0..1 revealed
 		puddle?: number;
 	printsOut?: number; // wet prints outside, from the lake up to the back steps
-	tubWater?: number;
+		tubWater?: number;
 	tubBubble?: number;
+	closetSeep?: number;
+	closetHand?: number;
+	keyEye?: number;
 	exterior?: boolean;
 	winGlow?: number; // lantern light in the windows seen from outside
 };
-export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, printsOut = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
+export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, printsOut = 0, tubWater = 0, tubBubble = 0, closetSeep = 0, closetHand = 0, keyEye = 0, exterior = true, winGlow = 1}) => {
 	const H = CAB.H;
 	const {X0, X1, Z0, Z1} = CAB;
 	const holesN: Hole[] = [
@@ -881,7 +990,7 @@ export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1,
 			<Armchair p={[-2.35, 0, 1.05]} rotY={Math.PI * 0.78} />
 			<SideTable p={[1.3, 0, 1.35]} lampOn={power} />
 			<Bookshelf p={[0.95, 0, Z0 + 0.25]} rotY={0} />
-			<Closet open={doors.closet ?? 0} t={t} />
+						<Closet open={doors.closet ?? 0} t={t} seep={closetSeep} hand={closetHand} eye={keyEye} />
 			<Hallway bed1={doors.bed1 ?? 0} bed2={doors.bed2 ?? 0} bathOpen={doors.bath ?? 1.3} />
 			<Bathroom water={tubWater} flash={flash} bubble={tubBubble} t={t} />
 			{exterior ? <Exterior t={t} flash={flash} glow={winGlow} /> : null}

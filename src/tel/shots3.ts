@@ -37,7 +37,7 @@ export const SHOTS3: Shot[] = [
 	// POV: the back steps, the rain, the lake, little wet prints coming UP from the water
 	{t: W('S16', 'pump') + 3.95, k: 'pov', to: [2.1, -0.15, -9.6], fov: 54},
 	// SLAM
-	{t: T('#slam_back'), k: 'cam', pos: [0.6, 1.3, -0.95], tgt: [1.95, 1.0, -2.2], fov: 44, hh: 0.5},
+	{t: T('#slam_back'), k: 'cam', pos: [0.6, 1.3, -0.95], tgt: [1.95, 1.0, -2.2], fov: 44},
 	{t: T('#slam_back') + 1.6, k: 'look', pos: [1.65, 1.3, -2.05], to: 'SAM', fov: 42},
 	{t: T('B05') - 0.15, k: 'cu', who: 'BEN', side: 0.3, fov: 40},
 	{t: T('S18') - 0.15, k: 'look', pos: [0.2, 1.4, 0.75], to: 'SAM', fov: 44},
@@ -62,7 +62,7 @@ export const SHOTS3: Shot[] = [
 	{...VOTE, t: W('T16', 'one') + 0.2},
 	// four?
 	{t: four - 0.2, k: 'cam', pos: [-0.15, 1.35, 0.45], tgt: GHOST, fov: 40, push: 0.12},
-	{t: T('M12') + 0.2, k: 'cu', who: 'MILO', side: 0.3, fov: 42, hh: 0.3},
+	{t: T('M12') + 0.2, k: 'cu', who: 'MILO', side: 0.3, fov: 42},
 	// flash again: no hand. A wet handprint on the couch, and Pip with her hands in her lap
 	{t: T('#flash2'), k: 'cam', pos: [-0.2, 1.4, -0.2], tgt: [-0.1, 0.85, 1.4], fov: 50, push: 0.1},
 	{t: T('T17') - 0.15, k: 'cu', who: 'TESSA', side: 0.3, d: 1.2, fov: 40},

@@ -9,7 +9,7 @@ export const SHOTS1: Shot[] = [
 	// 1. black... a small cold hand cups an ear: "One of you isn't real."
 	{t: 0, k: 'cam', pos: [-0.04, 0.9, -0.88], tgt: [0.76, 0.7, 0.04], fov: 40, push: 0.08},
 	// 2. the front door shakes: "OPEN THE DOOR!"
-	{t: T('#co_door'), k: 'cam', pos: [-0.5, 1.95, -1.5], tgt: [-1.1, 1.0, 2.6], fov: 46, hh: 0.6},
+	{t: T('#co_door'), k: 'cam', pos: [-0.5, 1.95, -1.5], tgt: [-1.1, 1.0, 2.6], fov: 46},
 	// ...and everyone stares at the Sam who is inside
 	{t: T('#co_door') + 0.85, k: 'cam', pos: [-1.0, 1.35, 1.95], tgt: [-0.25, 0.95, 0.2], fov: 50, push: 0.08},
 	// 3. inside the closet: water creeping under the door... an eye fills the keyhole
@@ -71,7 +71,7 @@ export const SHOTS1: Shot[] = [
 	{t: T('#blowout'), k: 'cam', pos: [1.9, 1.75, -1.6], tgt: [-1.2, 0.7, 0.6], fov: 52},
 	// pitch black... your own voice, right behind your ear
 	{t: T('S05') - 0.6, k: 'cu', who: 'SAM', side: 0.15, d: 0.95, fov: 36, push: 0.12},
-	{t: T('S06') - 0.15, k: 'cu', who: 'SAM', side: 0.7, d: 1.15, fov: 42, hh: 0.8},
+	{t: T('S06') - 0.15, k: 'cu', who: 'SAM', side: 0.7, d: 1.15, fov: 42},
 	// a match scrapes: Pip, two steps away, smiling
 	{t: T('#relight') - 0.1, k: 'pov', to: 'PIP.chest', fov: 46},
 	

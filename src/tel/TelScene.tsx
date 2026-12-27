@@ -159,7 +159,10 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 				printsOut={f.n('printsOut')}
 				handprint={f.n('handprint')}
 				tubWater={f.n('tubWater')}
-				tubBubble={f.n('tubBubble')}
+								tubBubble={f.n('tubBubble')}
+				closetSeep={f.n('seep')}
+				closetHand={f.n('wetHand')}
+				keyEye={f.n('keyEye')}
 				winGlow={L.on}
 			/>
 			<HeroCtx.Provider value>
