@@ -336,10 +336,11 @@ export const frameAt = (t: number): Frame => {
 		lean: raw.lean + 0.04 * swSt,
 		crouch: raw.crouch,
 		kneel: raw.kneel,
-		mouth: 'smile',
+		// talking mouth through her lines (it closes between syllables); her closed smile otherwise and while humming
+		mouth: lineOf('STILLWELL', t) && !win(t, T('S4-HUM'), T('S4-HUMe'), 0.08) ? 'o' : 'smile',
 		grin: 1 + 0.35 * win(t, T('w:S4-04:open') - 0.1, T('S4-04e') + 0.4, 0.3),
 		// humming is done with the lips closed: barely any jaw while she hums
-		talk: talkOf('STILLWELL', t) * (1 - 0.88 * win(t, T('S4-HUM'), T('S4-HUMe'), 0.08)),
+		talk: talkOf('STILLWELL', t) * (1 - win(t, T('S4-HUM'), T('S4-HUMe'), 0.08)),
 		vowel: shapeOf('STILLWELL', t),
 		blink: blinkAt(t, 7) * (t < FZ ? 1 : 0.6),
 		headRoll: 0.16 * Math.sin(t * 0.45) + (t > HUM.s ? 0.12 : 0),
@@ -467,7 +468,9 @@ export const frameAt = (t: number): Frame => {
 			const beside = win(t, T('S4-03') - 0.1, FALL.s + 0.1, 0.4);
 			const fallTurn = win(t, FALL.s + 0.1, CARD.s + 1, 0.35);
 			pose.lean = (pose.lean ?? 0) - 0.16 * recoil + 0.1 * onJay;
-			pose.headPitch = (pose.headPitch ?? 0) - 0.3 * recoil + 0.35 * jolt + 0.32 * onJay - 0.1 * beside;
+			// he lifts his head a little to speak to Jayden (so his face and mouth show), then looks down again
+			const speakUp = win(t, T('L4-03') - 0.1, T('L4-03e') + 0.1, 0.35);
+			pose.headPitch = (pose.headPitch ?? 0) - 0.3 * recoil + 0.35 * jolt + 0.32 * onJay - 0.1 * beside - 0.2 * speakUp;
 			pose.headYaw = (pose.headYaw ?? 0) + 0.25 * recoil + 0.95 * back + 0.55 * beside + 0.85 * fallTurn;
 			pose.rotY = (pose.rotY ?? 0) + 0.35 * back + 0.3 * fallTurn;
 			pose.crouch = 0.1 * jolt + 0.12 * onJay;

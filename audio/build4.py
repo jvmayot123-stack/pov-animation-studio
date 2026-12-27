@@ -126,17 +126,24 @@ for lid, spk, cs, ce, ws in LINES:
     at = place[lid]
     i0 = int(at * SR)
     voice[i0:i0 + len(x)] += x * GAIN[spk]
-    # mouth: speech-band loudness per 1/60 s, fast open, slower close, like a jaw
-    b = band(x, 250, 3800)
+    # mouth, per syllable: vowel-band loudness per 1/60 s measured against the local peak (+-0.12 s), so
+    # the jaw opens on every syllable and closes in the dips between them; quiet stretches stay shut.
+    # fast open, quick close, like a real jaw
+    b = band(x, 300, 2600)
     h = SR // HZ
     n = len(b) // h + 1
     r = np.array([np.sqrt(np.mean(b[i * h:(i + 1) * h] ** 2) + 1e-12) if i * h < len(b) else 1e-6 for i in range(n)])
     db = 20 * np.log10(r) - ref_db[spk]
-    o = np.clip((db + 34) / 30, 0, 1) ** 0.85
+    db = np.convolve(db, np.ones(2) / 2, mode='same')
+    W = 7
+    lm = np.array([db[max(0, i - W):i + W + 1].max() for i in range(n)])
+    syl = np.clip((db - lm + 11) / 11, 0, 1)
+    gate = np.clip((lm + 44) / 10, 0, 1) * np.clip((db + 50) / 10, 0, 1)
+    o = (syl * gate) ** 0.8
     env = np.zeros(n)
     v = 0.0
     for i in range(n):
-        v = v + (o[i] - v) * (0.75 if o[i] > v else 0.32)
+        v = v + (o[i] - v) * (0.7 if o[i] > v else 0.5)
         env[i] = v
     lo_b = band(x, 250, 1000); hi_b = band(x, 1800, 5000)
     shp = np.zeros(n)

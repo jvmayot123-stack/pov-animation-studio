@@ -419,14 +419,16 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, 
 	const vw = clamp01(p.vowel ?? 0.5);
 	// the jaw opens with the voice's loudness; bright sounds (ee, s) stretch the mouth wide and flat,
 	// dark ones (oo, o) make it round and tall
-	const open = sh ? 0.75 + 0.25 * talk : 0.1 + 0.9 * talk;
-	const w = sh ? R * (0.14 + 0.04 * vw) : R * (0.078 + 0.052 * vw + 0.018 * talk);
-	const h = (sh ? R * 0.18 : R * 0.115 * (1.2 - 0.38 * vw)) * open;
+	// closed (talk 0) = lips together, a thin dark line as wide as the resting mouth; every syllable drops
+	// the jaw. Shouting opens wider and taller, but still closes between words.
+	const open = sh ? 0.18 + 0.82 * talk : talk;
+	const w = sh ? R * (0.11 + 0.05 * vw + 0.02 * open) : R * (0.075 + 0.045 * vw + 0.012 * open * vw);
+	const h = Math.max(R * 0.02, (sh ? R * 0.19 : R * 0.14 * (1.18 - 0.34 * vw)) * open);
 	return (
 		<group position={[0, y - h * 0.15, z - R * 0.045]} rotation={[0.3, 0, 0]}>
-			<Part g={G.sphere(1, 16)} c={dark} s={[w, Math.max(R * 0.022, h), R * 0.07]} ink={R * 0.02} shadow={false} />
-			{open > 0.5 ? <Part g={G.sphere(1, 12)} c="#f6f3ea" ink={false} s={[w * 0.5, h * 0.12, R * 0.02]} p={[0, h * 0.8, R * 0.04]} shadow={false} /> : null}
-			<Part g={G.sphere(1, 12)} c="#d9606c" ink={false} s={[w * 0.55, h * 0.3, R * 0.03]} p={[0, -h * 0.55, R * 0.04]} shadow={false} />
+			<Part g={G.sphere(1, 16)} c={dark} s={[w, h, R * 0.07]} ink={R * 0.02} shadow={false} />
+			{open > 0.45 ? <Part g={G.sphere(1, 12)} c="#f6f3ea" ink={false} s={[w * 0.5, h * 0.12, R * 0.02]} p={[0, h * 0.8, R * 0.04]} shadow={false} /> : null}
+			{open > 0.2 ? <Part g={G.sphere(1, 12)} c="#d9606c" ink={false} s={[w * 0.55, h * 0.3, R * 0.03]} p={[0, -h * 0.55, R * 0.04]} shadow={false} /> : null}
 		</group>
 	);
 };
