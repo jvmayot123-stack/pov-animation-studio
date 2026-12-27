@@ -16,7 +16,7 @@ const TYPE = '"Special Elite", monospace';
 const INK = '#0e1016';
 const SPK_COLOR: Record<string, string> = {LEO: '#8fd3ff', MIA: '#ff8fc8', OWEN: '#7fe08a', AVA: '#c9a6ff', JAYDEN: '#ffc04d', STILLWELL: '#ff4a4a'};
 const SPK_NAME: Record<string, string> = {LEO: 'LEO (YOU)', MIA: 'MIA', OWEN: 'OWEN', AVA: 'AVA', JAYDEN: 'JAYDEN', STILLWELL: 'MRS. STILLWELL'};
-const TAG_BY_ID: Record<string, string> = {'L4-01': 'LEO (WHISPERING)', 'S4-02': 'MRS. STILLWELL · IN YOUR EAR', 'J4-01': 'STRIPE 31', 'O4-01': 'OWEN (COUNTING)', 'S4-03': 'MRS. STILLWELL · RIGHT BESIDE YOU'};
+const TAG_BY_ID: Record<string, string> = {'S4-HUM': 'MRS. STILLWELL (HUMMING)', 'L4-01': 'LEO (WHISPERING)', 'S4-02': 'MRS. STILLWELL · IN YOUR EAR', 'J4-01': 'STRIPE 31', 'O4-01': 'OWEN (COUNTING)', 'S4-03': 'MRS. STILLWELL · RIGHT BESIDE YOU'};
 const POP_TAG = new Set(['J4-01', 'S4-02']);
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const stroke = (w: number) => ({WebkitTextStroke: `${w}px ${INK}`, paintOrder: 'stroke fill'}) as const;
@@ -42,6 +42,7 @@ const chunks: Chunk[] = (() => {
 	const out: Chunk[] = [];
 	plan.lines.forEach((ln: Line) => {
 		const ws = ln.words;
+		if (!ws.length) return;
 		let i = 0;
 		while (i < ws.length) {
 			const seg = [ws[i]];

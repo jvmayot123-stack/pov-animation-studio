@@ -3,7 +3,7 @@ import {KidLook, KidPose, armIK, headCenter, eyePoint, handWorld, Part} from './
 import {LEO, MIA, AVA, OWEN, STILLWELL, extraLook} from './cast';
 import {Actor, Frame} from './types';
 import {V3, lerp, clamp01, ease, ramp, win, lerp3, mono, hash, nz, faceTo, wrapPi, rotY, addv, subv, scalev, dist2} from './kit';
-import {plan, T, EV, talkOf} from './plan4';
+import {plan, T, EV, talkOf, shapeOf, nodOf} from './plan4';
 import {ST, STRIPES, GAP_I, GAP_Z, StopSign, Badge, Umbrella, FaceBulge, HandBulge, PaintBump, Spray, Puffs} from './street';
 import {G, mat} from './toon';
 
@@ -301,7 +301,7 @@ const crowdPose = (c: CrowdKid, t0: number): {pos: V3; pose: KidPose; umbP?: V3}
 // =====================================================================
 const fearOf = (head: V3, sw: V3, base: number) => clamp01(base + (1 - clamp01((Math.hypot(head[0] - sw[0], head[1] - sw[1], head[2] - sw[2]) - 0.45) / 1.4)) * 0.75);
 const shutAt = [SHUT + 0.42, SHUT + 0.03, SHUT + 0.1, SHUT];
-const loud = new Set(['M4-01', 'O4-02', 'A4-02']);
+const loud = new Set(['M4-01', 'O4-02', 'A4-02', 'O4-AH']);
 const lineOf = (spk: string, t: number) => plan.lines.find((l) => l.spk === spk && t >= l.s - 0.05 && t <= l.e + 0.05);
 
 export const frameAt = (t: number): Frame => {
@@ -329,7 +329,9 @@ export const frameAt = (t: number): Frame => {
 		kneel: raw.kneel,
 		mouth: 'smile',
 		grin: 1 + 0.35 * win(t, T('w:S4-04:open') - 0.1, T('S4-04e') + 0.4, 0.3),
-		talk: talkOf('STILLWELL', t),
+		// humming is done with the lips closed: barely any jaw while she hums
+		talk: talkOf('STILLWELL', t) * (1 - 0.88 * win(t, T('S4-HUM'), T('S4-HUMe'), 0.08)),
+		vowel: shapeOf('STILLWELL', t),
 		blink: blinkAt(t, 7) * (t < FZ ? 1 : 0.6),
 		headRoll: 0.16 * Math.sin(t * 0.45) + (t > HUM.s ? 0.12 : 0),
 		...swingArms(swPh, swSt, 0.6),
@@ -348,7 +350,7 @@ export const frameAt = (t: number): Frame => {
 		const yaw = wrapPi(faceTo(hc, v) - swRot);
 		sw.headYaw = Math.max(-1.25, Math.min(1.25, yaw));
 		const pitch = Math.atan2(hc[1] - v[1], Math.max(0.2, dist2(hc, v)));
-		sw.headPitch = Math.max(-0.5, Math.min(0.9, pitch)) - (raw.lean + raw.crouch * 0.35) * 0.6;
+		sw.headPitch = Math.max(-0.5, Math.min(0.9, pitch)) - (raw.lean + raw.crouch * 0.35) * 0.6 + 0.05 * nodOf('STILLWELL', t);
 	}
 	// the sign (right hand): held high over the school, then carried at her side, then planted
 	let signP: V3;
@@ -531,6 +533,21 @@ export const frameAt = (t: number): Frame => {
 				pose.blink = 1 - (0.25 * f1 * f2 + 0.3 * clamp01((t - (FLUT.e - 0.9)) / 0.7));
 				pose.squeeze = 0.2;
 			} else if (t > T('w:S4-04:open')) pose.blink = 0.96 + 0.04 * Math.sin(t * 31);
+		}
+		// --- speech life: mouth shape from the voice, small nods and brow lifts on the stressed words ---
+		if (ln) {
+			pose.vowel = shapeOf(key, t);
+			const nd = nodOf(key, t);
+			pose.headPitch = (pose.headPitch ?? 0) + 0.06 * nd;
+			pose.headRoll = (pose.headRoll ?? 0) + 0.035 * Math.sin(t * 2.1 + i) * talk;
+			if (!shut) pose.brow = (pose.brow ?? 0) + 0.25 * Math.max(0, nd);
+		}
+		// --- the gasp when the whistle blows: the head snaps back, brows jump ---
+		const gk = kick(t, T('G-' + key) - 0.04, 0.08, 0.7);
+		if (gk > 0.001) {
+			pose.headPitch = (pose.headPitch ?? 0) - 0.16 * gk;
+			pose.brow = Math.max(pose.brow ?? 0, 0.9 * gk);
+			pose.lean = (pose.lean ?? 0) - 0.05 * gk;
 		}
 		pos.push(p);
 		poses.push(pose);

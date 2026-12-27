@@ -66,6 +66,7 @@ export type KidPose = {
 	pupil?: [number, number];
 	mouth?: 'line' | 'o' | 'smile' | 'frown' | 'shout' | 'grin';
 	talk?: number;
+	vowel?: number; // mouth shape while talking: 0 round (oo, o) .. 1 wide (ee, s)
 	grin?: number;
 	tears?: number;
 	tearT?: number;
@@ -112,6 +113,8 @@ export type Rig = {
 	hipY: number;
 	L: number; // total torso pitch
 	legs: {th: number; kn: number; ft: number; spread: number}[]; // [left, right]
+	tw: number; // torso counter-twist against the hips while walking (shoulders turn opposite the legs)
+	sx: number; // torso weight shift over the standing leg
 };
 // the lower body: hip height and leg angles from walk / crouch / kneel / fours
 export const rigOf = (look: KidLook, p: KidPose): Rig => {
@@ -135,18 +138,32 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 		// on hands and knees: thighs straight down, shins flat behind
 		th = lerp(th, -0.05, fo);
 		k = lerp(k, 1.62, fo);
-		return {th, kn: k, ft: -(th + k) * (1 - fo) + fo * 0.9, spread: 0};
+		// heel strike (toe up) when the leg lands in front, toe-off (heel up) as it pushes off behind
+		const free = (1 - cr) * (1 - kn) * (1 - fo);
+		const roll = st * free * (-0.2 * Math.max(0, Math.sin(phi)) + 0.3 * Math.max(0, -Math.sin(phi + 0.5)));
+		return {th, kn: k, ft: -(th + k) * (1 - fo) + fo * 0.9 + roll, spread: 0};
 	});
-	let hipY = stand - 0.018 * st * Math.abs(Math.cos(ph)) - cr * (D.thigh * 0.78);
+	// walking: the hip rides on whichever leg reaches lowest, so the standing foot stays on the ground
+	// (lowest when the legs are spread at heel strike, highest at mid-stance)
+	let reach = 0;
+	for (let i = 0; i < 2; i++) {
+		const phi = ph + (i === 0 ? 0 : Math.PI);
+		const th = -0.42 * st * Math.sin(phi);
+		const k = st * (0.18 + 0.62 * Math.max(0, Math.cos(phi + 0.6)));
+		reach = Math.max(reach, D.thigh * Math.cos(th) + D.shin * Math.cos(th + k));
+	}
+	const drop = st > 0 ? D.thigh + D.shin - reach : 0;
+	let hipY = stand - drop - cr * (D.thigh * 0.78);
 	hipY = lerp(hipY, D.thigh + 0.07, Math.max(kn, 0));
 	hipY = lerp(hipY, D.thigh + 0.075, fo);
 	const L = (p.lean ?? 0) + cr * 0.35;
-	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs};
+	const free = (1 - cr) * (1 - kn) * (1 - fo);
+	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs, tw: 0.075 * st * Math.sin(ph) * free, sx: -0.011 * st * Math.cos(ph) * free};
 };
 // world position of a point given in torso space (origin = hip pivot)
 const torsoToWorld = (pos: V3, p: KidPose, r: Rig, scale: number, q: V3): V3 => {
-	const a = rotX(q, r.L);
-	const local: V3 = [a[0] * scale, (a[1] + r.hipY) * scale, a[2] * scale];
+	const a = rotX(rotY(q, r.tw), r.L);
+	const local: V3 = [(a[0] + r.sx) * scale, (a[1] + r.hipY) * scale, a[2] * scale];
 	const w = rotY(local, p.rotY ?? 0);
 	return [pos[0] + w[0], pos[1] + w[1], pos[2] + w[2]];
 };
@@ -156,7 +173,7 @@ export const headCenter = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 =>
 	// head rotates about its base (YXZ: yaw, then pitch)
 	let h: V3 = [0, headOff(D), 0];
 	h = rotX(h, p.headPitch ?? 0);
-	h = rotY(h, p.headYaw ?? 0);
+	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.tw);
 	return torsoToWorld(pos, p, r, scale, [h[0], D.torso + h[1], h[2]]);
 };
 export const eyePoint = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 => {
@@ -164,7 +181,7 @@ export const eyePoint = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 => {
 	const D = r.D;
 	let h: V3 = [0, headOff(D) + D.headR * 0.1, D.headR * 1.05];
 	h = rotX(h, p.headPitch ?? 0);
-	h = rotY(h, p.headYaw ?? 0);
+	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.tw);
 	return torsoToWorld(pos, p, r, scale, [h[0], D.torso + h[1], h[2]]);
 };
 export const shoulderWorld = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, scale = 1): V3 => {
@@ -192,8 +209,9 @@ export const armIK = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, target: 
 	// world -> torso space
 	let q: V3 = [(target[0] - pos[0]) / scale, (target[1] - pos[1]) / scale, (target[2] - pos[2]) / scale];
 	q = rotY(q, -(p.rotY ?? 0));
-	q = [q[0], q[1] - r.hipY, q[2]];
+	q = [q[0] - r.sx, q[1] - r.hipY, q[2]];
 	q = rotX(q, -r.L);
+	q = rotY(q, -r.tw);
 	const v: V3 = [q[0] - side * D.sw, q[1] - D.shY, q[2]];
 	let d = Math.hypot(v[0], v[1], v[2]);
 	const dMax = U + F - 0.004;
@@ -369,7 +387,7 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, p, skin, my}) => {
 	const talk = clamp01(p.talk ?? 0);
 	let m = p.mouth ?? 'line';
-	if (talk > 0.08 && (m === 'line' || m === 'frown' || m === 'smile')) m = 'o';
+	if (talk > 0.06 && (m === 'line' || m === 'frown' || m === 'smile')) m = 'o';
 	const y = R * my;
 	const z = surfZ(R, 0, y) + R * 0.005;
 	const dark = '#4a1418';
@@ -398,12 +416,15 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, 
 	}
 	// 'o' (talking) or 'shout': dark open mouth with top teeth and tongue
 	const sh = m === 'shout';
-	const open = sh ? 0.8 + 0.2 * talk : 0.3 + 0.7 * talk;
-	const w = sh ? R * 0.16 : R * 0.105;
-	const h = (sh ? R * 0.18 : R * 0.11) * open;
+	const vw = clamp01(p.vowel ?? 0.5);
+	// the jaw opens with the voice's loudness; bright sounds (ee, s) stretch the mouth wide and flat,
+	// dark ones (oo, o) make it round and tall
+	const open = sh ? 0.75 + 0.25 * talk : 0.1 + 0.9 * talk;
+	const w = sh ? R * (0.14 + 0.04 * vw) : R * (0.078 + 0.052 * vw + 0.018 * talk);
+	const h = (sh ? R * 0.18 : R * 0.115 * (1.2 - 0.38 * vw)) * open;
 	return (
 		<group position={[0, y - h * 0.15, z - R * 0.045]} rotation={[0.3, 0, 0]}>
-			<Part g={G.sphere(1, 16)} c={dark} s={[w, Math.max(R * 0.03, h), R * 0.07]} ink={R * 0.02} shadow={false} />
+			<Part g={G.sphere(1, 16)} c={dark} s={[w, Math.max(R * 0.022, h), R * 0.07]} ink={R * 0.02} shadow={false} />
 			{open > 0.5 ? <Part g={G.sphere(1, 12)} c="#f6f3ea" ink={false} s={[w * 0.5, h * 0.12, R * 0.02]} p={[0, h * 0.8, R * 0.04]} shadow={false} /> : null}
 			<Part g={G.sphere(1, 12)} c="#d9606c" ink={false} s={[w * 0.55, h * 0.3, R * 0.03]} p={[0, -h * 0.55, R * 0.04]} shadow={false} />
 		</group>
@@ -934,11 +955,11 @@ export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: 
 					<Part g={G.rbox(D.torsoW * 0.8, D.torso * 0.22, D.torsoD * 0.82, D.torso * 0.08, 6)} c={look.pants} ink={0.012} />
 					<PantsDetail look={look} w={D.torsoW * 0.8} h={D.torso * 0.22} t={D.torsoD * 0.82} />
 				</group>
-				<group rotation={[r.L, 0, pose.sideLean ?? 0]}>
+				<group position={[r.sx, 0, 0]} rotation={[r.L, r.tw, pose.sideLean ?? 0]}>
 					<Torso look={look} />
 					<Arm look={look} p={pose} side={1} />
 					<Arm look={look} p={pose} side={-1} />
-					<group position={[0, D.torso, 0]} rotation={new THREE.Euler(pose.headPitch ?? 0, pose.headYaw ?? 0, pose.headRoll ?? 0, 'YXZ')}>
+					<group position={[0, D.torso, 0]} rotation={new THREE.Euler(pose.headPitch ?? 0, (pose.headYaw ?? 0) - 0.8 * r.tw, pose.headRoll ?? 0, 'YXZ')}>
 						{/* long neck */}
 						<Part g={G.cyl(D.neckR, D.neckR * 1.08, D.neck + D.headR * 0.5, 14)} c={look.skin} p={[0, (D.neck + D.headR * 0.5) / 2 - 0.01, 0]} ink={0.008} />
 						<group position={[0, headOff(D), 0]}>
