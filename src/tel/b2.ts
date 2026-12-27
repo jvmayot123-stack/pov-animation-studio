@@ -61,8 +61,13 @@ export const P2: PartData = {
 			{t: tP2 + 1.3, pos: [0.15, 0, -0.08], look: 'SAM'},
 			{t: T('S07'), look: 'SAM', emo: 'smile'},
 			{t: W('S07', 'tessa'), look: 'TESSA'},
-			{t: W('S07', 'last'), look: 'SAM', emo: 'sly'},
-			{t: tRe + 0.45, pos: S(2), look: null, emo: 'smile'}, // into Tessa's seat once she is past, eyes on her way
+			// Sam is almost straight behind her here: a fixed point where his head is (he is about to get up, and a
+			// moving target right behind flipped her head turn from one side to the other)
+			{t: W('S07', 'last'), look: [0.7, 0.87, 0.2], emo: 'sly'},
+			// into Tessa's seat once she is past: a few steps back into it, still facing the circle (a short walk turned
+			// her round and straight back again)
+			{t: tRe - 0.1, look: 'TESSA', dur: 0.8}, // watching Tessa get up and go round
+			{t: tRe + 0.45, pos: S(2), back: true, emo: 'smile'},
 			{t: tRe + 1.35, face: C, post: 'sit', dur: 0.85},
 			{t: tRe + 1.9, look: 'TESSA'},
 			...listen(wM[0], wM[1]),
