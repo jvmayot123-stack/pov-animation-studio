@@ -17,14 +17,15 @@ import {Act, resolveTgt} from './rig';
 import {KEYHOLE} from './stage';
 import {T} from './plan';
 import {SHOTS1} from './shots1';
+import {SHOTS2} from './shots2';
 
-setShots([...SHOTS1]);
+setShots([...SHOTS1, ...SHOTS2]);
 
 // =====================================================================
 // One frame of the film: the set, the cast, props in their hands, the light, the lens.
 // =====================================================================
 const PHONE_KIDS = ['TESSA', 'SAM', 'JADA', 'MILO', 'BEN'];
-type Held = {who: string; p: V3; dir: V3; on: number; torch: boolean; dead: boolean};
+type Held = {who: string; p: V3; dir: V3; on: number; torch: boolean; dead: boolean; aimD: number};
 const heldLights = (f: Frame): Held[] => {
 	const out: Held[] = [];
 	for (const key of PHONE_KIDS) {
@@ -36,7 +37,7 @@ const heldLights = (f: Frame): Held[] => {
 		const fwd = rotY([0, 0, 1], a.pose.rotY ?? 0);
 		const tg = spec.at ? resolveTgt(f.ctx, spec.at, g) : addv(g, fwd);
 		const dir = dirOf(g, tg);
-		out.push({who: key, p: g, dir, on: f.n('phone.' + key), torch: key === 'TESSA', dead: key === 'BEN'});
+		out.push({who: key, p: g, dir, on: f.n('phone.' + key), torch: key === 'TESSA', dead: key === 'BEN', aimD: spec.at ? Math.hypot(tg[0] - g[0], tg[1] - g[1], tg[2] - g[2]) : 3});
 	}
 	return out;
 };
@@ -92,7 +93,7 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 	const beams: Beam[] = held
 		.filter((h) => h.on > 0.05 && !h.dead)
 		.slice(0, 2)
-		.map((h) => ({p: addv(h.p, scalev(h.dir, 0.06)), at: addv(h.p, scalev(h.dir, 3)), on: h.on}));
+		.map((h) => ({p: addv(h.p, scalev(h.dir, 0.06)), at: addv(h.p, scalev(h.dir, 3)), on: h.on * Math.min(1, Math.max(0.22, (h.aimD / 2.1) ** 2))}));
 	const L = f.lantern;
 	const dark = f.n('dark');
 	const match = f.n('match');

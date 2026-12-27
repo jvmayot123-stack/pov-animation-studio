@@ -24,7 +24,10 @@ const q = (v: number, n = 40) => Math.round(v * n) / n;
 const Spot: React.FC<{b?: Beam; color: string}> = ({b, color}) => {
 	const on = b ? q(b.on) : 0;
 	const p = b?.p ?? [0, -50, 0];
-	const at = b?.at ?? [0, -51, 0];
+		const at = b?.at ?? [0, -51, 0];
+	// up close a torch would burn a face to white: ease it down when the thing it points at is near
+	const dd = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]);
+	const near = Math.min(1, Math.max(0.22, (dd / 2.0) ** 2));
 	return (
 		<spotLight
 			ref={(l) => {
@@ -35,7 +38,7 @@ const Spot: React.FC<{b?: Beam; color: string}> = ({b, color}) => {
 			}}
 			position={p}
 			color={color}
-			intensity={2.4 * on}
+			intensity={1.6 * on * q(near, 20)}
 			angle={0.48}
 			penumbra={0.7}
 			distance={9}

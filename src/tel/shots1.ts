@@ -7,7 +7,7 @@ const W = (id: string, w: string, n = 0) => T(`w:${id}:${w}${n ? ':' + n : ''}`)
 export const SHOTS1: Shot[] = [
 	// ---- COLD OPEN ----
 	// 1. black... a small cold hand cups an ear: "One of you isn't real."
-	{t: 0, k: 'ots', who: 'SAM', to: 'PIP', d: 0.62, side: 0.36, dy: 0.1, fov: 36, push: 0.08},
+	{t: 0, k: 'cam', pos: [-0.04, 0.9, -0.88], tgt: [0.76, 0.7, 0.04], fov: 40, push: 0.08},
 	// 2. the front door shakes: "OPEN THE DOOR!"
 	{t: T('#co_door'), k: 'cam', pos: [-0.5, 1.95, -1.5], tgt: [-1.1, 1.0, 2.6], fov: 46, hh: 0.6},
 	// ...and everyone stares at the Sam who is inside
@@ -50,7 +50,7 @@ export const SHOTS1: Shot[] = [
 	{t: W('P04', 'whatever') - 0.1, k: 'cam', pos: [0.15, 0.72, -1.0], tgt: [-0.55, 0.72, 0.5], fov: 50, push: 0.06},
 	{t: T('P05') - 0.15, k: 'cu', who: 'PIP', side: 0.0, d: 1.05, fov: 38, push: 0.12},
 	// her small hands cup Sam's ear; drops of water fall
-	{t: T('#cup_ear'), k: 'ots', who: 'SAM', to: 'PIP', d: 0.62, side: 0.36, dy: 0.1, fov: 36, push: 0.08},
+	{t: T('#cup_ear'), k: 'cam', pos: [-0.04, 0.9, -0.88], tgt: [0.76, 0.7, 0.04], fov: 40, push: 0.08},
 	{t: T('S02') - 0.1, k: 'cu', who: 'SAM', side: -0.35, fov: 38, push: 0.1},
 	// the chain, ear to ear
 	{t: T('S03') - 0.55, k: 'two', who: 'SAM', b: 'TESSA', d: 0.95, fov: 42},

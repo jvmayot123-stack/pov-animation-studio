@@ -181,7 +181,7 @@ const Window: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; flash: num
 	</group>
 );
 // plank door hinged at one side. `open` in radians (+ swings into the room side given by `swing`).
-export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?: number; hinge?: 1 | -1; swing?: 1 | -1; face?: THREE.Material; back?: THREE.Material; shake?: number; t?: number; keyhole?: boolean}> = ({
+export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?: number; hinge?: 1 | -1; swing?: 1 | -1; face?: THREE.Material; back?: THREE.Material; shake?: number; t?: number; keyhole?: boolean; plainFace?: boolean}> = ({
 	c,
 	w,
 	h,
@@ -193,7 +193,8 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 	back,
 	shake = 0,
 	t = 0,
-	keyhole = true,
+		keyhole = true,
+	plainFace = false,
 }) => {
 	const th = 0.05;
 	const fm = face ?? boardMat('#6b4529', 4, w, h);
@@ -211,7 +212,7 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 						<mesh position={[0, 0, -th / 2 - 0.001]} rotation={[0, Math.PI, 0]} geometry={G.plane(w - 0.012, h - 0.012)} material={bm} />
 						<mesh geometry={G.box(w - 0.01, h - 0.01, th)} material={setInk(0.006)} />
 						{/* Z brace on both faces */}
-						{[1, -1].map((sd) => (
+						{(plainFace ? [-1] : [1, -1]).map((sd) => (
 							<group key={sd} position={[0, 0, sd * (th / 2 + 0.012)]}>
 								<Part g={G.box(w - 0.12, 0.1, 0.022)} c="#5a3a22" p={[0, h * 0.32, 0]} ink={0.004} />
 								<Part g={G.box(w - 0.12, 0.1, 0.022)} c="#5a3a22" p={[0, -h * 0.32, 0]} ink={0.004} />
@@ -532,7 +533,7 @@ const Closet: React.FC<{open: number; t: number}> = ({open, t}) => {
 			))}
 			<Part g={G.cyl(0.012, 0.012, 1.3, 8)} c="#a88a5a" p={[x1 - 0.12, 0.66, z1 - 0.1]} r={[0.12, 0, -0.1]} ink={0.003} />
 			<Part g={G.cone(0.1, 0.24, 10)} c="#c9a04a" p={[x1 - 0.06, 0.12, z1 - 0.18]} r={[Math.PI, 0, 0]} ink={0.004} />
-			<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telInsideM', TT.rulesDoor())} back={boardMat('#6b4529', 4, 0.8, 2.0)} />
+			<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telInsideM', TT.rulesDoor())} back={boardMat('#6b4529', 4, 0.8, 2.0)} plainFace />
 		</group>
 	);
 };

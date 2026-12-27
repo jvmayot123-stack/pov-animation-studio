@@ -31,7 +31,8 @@ export type KidLook = {
 	whistle?: boolean;
 	wrinkles?: boolean;
 		bigEyes?: number; // eyeball scale (Stillwell's eyes fill her glasses)
-	eyeK?: number; // overall eye size for a film's cast (default 1)
+		eyeK?: number; // overall eye size for a film's cast (default 1)
+	iris?: string; // human eyes: a coloured iris + pupil + catchlight, lids resting over the top of the iris
 	tie?: string; // hair tie / scrunchie colour
 	cap?: string;
 	brows?: string;
@@ -86,7 +87,8 @@ export type KidPose = {
 	tears?: number;
 	tearT?: number;
 	shiver?: number;
-	dip?: number; // on all fours: chest lower so straight arms reach the ground
+		dip?: number; // on all fours: chest lower so straight arms reach the ground
+	twist?: number; // shoulders turned against the hips (follow the head), feet stay planted
 };
 export type HandAim = {f: V3; n: V3; k: number};
 export const HeroCtx = createContext(false);
@@ -129,7 +131,8 @@ export type Rig = {
 	hipY: number;
 	L: number; // total torso pitch
 	legs: {th: number; kn: number; ft: number; spread: number}[]; // [left, right]
-	tw: number; // torso counter-twist against the hips while walking (shoulders turn opposite the legs)
+		tw: number; // torso twist against the hips: walk counter-twist + pose.twist
+	twW: number; // the walking part only (the head counter-turns it to stay facing forward)
 	sx: number; // torso weight shift over the standing leg
 };
 // the lower body: hip height and leg angles from walk / crouch / kneel / fours
@@ -179,7 +182,7 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	hipY = lerp(hipY, D.thigh * Math.cos(1.0) + D.legR * 1.05, si);
 	const L = (p.lean ?? 0) + cr * 0.35;
 	const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si);
-	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs, tw: 0.075 * st * Math.sin(ph) * free, sx: -0.011 * st * Math.cos(ph) * free};
+	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs, tw: 0.075 * st * Math.sin(ph) * free + (p.twist ?? 0), twW: 0.075 * st * Math.sin(ph) * free, sx: -0.011 * st * Math.cos(ph) * free};
 };
 // world position of a point given in torso space (origin = hip pivot)
 const torsoToWorld = (pos: V3, p: KidPose, r: Rig, scale: number, q: V3): V3 => {
@@ -194,7 +197,7 @@ export const headCenter = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 =>
 	// head rotates about its base (YXZ: yaw, then pitch)
 	let h: V3 = [0, headOff(D), 0];
 	h = rotX(h, p.headPitch ?? 0);
-	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.tw);
+	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.twW);
 	return torsoToWorld(pos, p, r, scale, [h[0], D.torso + h[1], h[2]]);
 };
 export const eyePoint = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 => {
@@ -202,7 +205,7 @@ export const eyePoint = (look: KidLook, pos: V3, p: KidPose, scale = 1): V3 => {
 	const D = r.D;
 	let h: V3 = [0, headOff(D) + D.headR * 0.1, D.headR * 1.05];
 	h = rotX(h, p.headPitch ?? 0);
-	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.tw);
+	h = rotY(h, (p.headYaw ?? 0) - 0.8 * r.twW);
 	return torsoToWorld(pos, p, r, scale, [h[0], D.torso + h[1], h[2]]);
 };
 export const shoulderWorld = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, scale = 1): V3 => {
@@ -344,7 +347,7 @@ const surfZ = (R: number, x: number, y: number) => {
 
 // ------------------------- face -------------------------
 // big white eyeballs that stick out of the face, small black pupils, skin eyelids that roll down over them
-const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; ex: number; ey: number; pupilK: number; inset: number; ring?: boolean}> = ({side, R, skin, open, sq, pupil, es, brow, ex, ey, pupilK, inset, ring}) => {
+const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; ex: number; ey: number; pupilK: number; inset: number; ring?: boolean; iris?: string; wide?: number}> = ({side, R, skin, open, sq, pupil, es, brow, ex, ey, pupilK, inset, ring, iris, wide = 0}) => {
 	const low = useContext(LowCtx);
 	const seg = low ? 14 : 26;
 	// Part 3 size: eyeballs ~0.3 of the head radius, set high and close together
@@ -358,8 +361,11 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 	const shut = 1 - clamp01(open);
 	const meet = -0.42 + 0.25 * sq;
 	// wide open: the lid rolls fully back out of sight (plain white eyes, like the old videos)
-	const lidA = lerp(-1.62 + 0.4 * Math.max(0, -brow), -meet, shut);
-	const lowB = lerp(-1.5, meet, shut);
+		// human eyes: the upper lid rests over the top of the iris and lifts to show white above it when scared;
+	// angry brows press it down; the lower lid sits just under the iris
+	const restA = iris ? -0.5 - 0.62 * wide + 0.3 * Math.max(0, -brow) + 0.08 * Math.max(0, brow) : -1.62 + 0.4 * Math.max(0, -brow);
+	const lidA = lerp(restA, -meet, shut);
+	const lowB = lerp(iris ? -0.92 - 0.25 * wide : -1.5, meet, shut);
 	// turn the eyeball to follow the curve of the head, so it sits evenly in the face (its outer edge
 	// no longer sinks under the skin and leaves a stray dark outline arc beside the eye)
 	const zs = surfZ(R, x, y);
@@ -371,13 +377,36 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 	const pr = er * pupilK;
 	return (
 		<group position={[x, y, z]} rotation={[rx, ry, 0]}>
-			<Part g={G.sphere(er, seg)} c="#ffffff" s={[1, 1.04, 0.9]} ink={ring ? false : R * 0.05} shadow={false} />
+			<Part g={G.sphere(er, seg)} c={iris ? '#f7f4ef' : '#ffffff'} s={[1, 1.04, 0.9]} ink={ring || iris ? false : R * 0.05} shadow={false} />
 			{/* kids: a clean outline ring hugging the front of the eyeball (a back-face hull leaked out as a loose
 			    dark crescent beside the eye where the face curves away) */}
-			{ring ? <Part g={G.torus(er * 0.985, R * 0.022, Math.PI * 2, low ? 24 : 44)} c="#0c0c10" flat p={[0, 0, er * 0.9 * 0.17]} s={[1, 1.04, 1]} ink={false} shadow={false} /> : null}
+			{ring && !iris ? <Part g={G.torus(er * 0.985, R * 0.022, Math.PI * 2, low ? 24 : 44)} c="#0c0c10" flat p={[0, 0, er * 0.9 * 0.17]} s={[1, 1.04, 1]} ink={false} shadow={false} /> : null}
 			{open > 0.12 ? (
 				<>
-					<Part g={G.sphere(pr, low ? 10 : 16)} c="#0d0e12" ink={false} p={[pd[0] * er * 0.9, pd[1] * er * 0.94, pd[2] * er * 0.81]} s={[1, 1.08, 0.45]} shadow={false} />
+										{iris ? (() => {
+						// the eyeball surface point the eye looks through, and how far it is from the centre
+						const sp = new THREE.Vector3(pd[0], pd[1] * 1.04, pd[2] * 0.9);
+						const rr = sp.length();
+						const qn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), sp.normalize());
+						// thin domes that follow the eyeball: dark limbal ring, iris, pupil; then a wet catchlight
+						const dome = (r: number, top: number, c: string, flat = false, key = '') => {
+							const z0 = 0.9 * Math.sqrt(Math.max(0, 1 - r * r)) - 0.004;
+							return <Part key={key} g={G.sphere(er * r, low ? 14 : 24)} c={c} flat={flat} ink={false} p={[0, 0, er * z0]} s={[1, 1, (top - z0) / r]} shadow={false} />;
+						};
+						return (
+							<group quaternion={qn}>
+								<group position={[0, 0, (rr - 0.9) * er]}>
+									{dome(0.5, 0.906, shade(iris, 0.5), true, 'lr')}
+									{dome(0.41, 0.915, iris, false, 'ir')}
+									{dome(0.2, 0.926, '#07070a', true, 'pu')}
+									<Part g={G.circle(er * 0.085, 10)} c="#ffffff" flat ink={false} p={[-er * 0.16, er * 0.18, er * 0.93]} shadow={false} />
+									<Part g={G.circle(er * 0.038, 8)} c="#ffffff" flat ink={false} p={[er * 0.13, -er * 0.14, er * 0.925]} shadow={false} />
+								</group>
+							</group>
+						);
+					})() : (
+						<Part g={G.sphere(pr, low ? 10 : 16)} c="#0d0e12" ink={false} p={[pd[0] * er * 0.9, pd[1] * er * 0.94, pd[2] * er * 0.81]} s={[1, 1.08, 0.45]} shadow={false} />
+					)}
 				</>
 			) : null}
 			{/* upper lid: a skin dome that rolls over the eyeball; its open rim reads as the lash line */}
@@ -385,7 +414,7 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 				{/* rolled back inside the head when the eye is wide open: no outline then (it poked out beside the eye) */}
 				<Part g={G.cap(er * 1.07, seg, 0.5)} c={skin} s={[1.02, 1, 0.94]} ink={lidA > -1.15 ? R * 0.045 : false} shadow={false} />
 				{/* lash line along the lid rim (front half) + three lashes when shut */}
-				{shut > 0.12 || brow < -0.2 ? <Part g={G.torus(er * 1.07, R * 0.026, Math.PI, 20)} c="#1a1214" s={[1.02, 1, 0.94]} r={[Math.PI / 2, 0, 0]} ink={false} shadow={false} /> : null}
+								{shut > 0.12 || brow < -0.2 || iris ? <Part g={G.torus(er * 1.07, R * (iris ? 0.03 : 0.026), Math.PI, 20)} c="#1a1214" s={[1.02, 1, 0.94]} r={[Math.PI / 2, 0, 0]} ink={false} shadow={false} /> : null}
 				{open < 0.3
 					? [0.25, 0.5, 0.75].map((f, i) => {
 							const th = Math.PI * (side > 0 ? f : 1 - f);
@@ -393,7 +422,7 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 						})
 					: null}
 			</group>
-			{shut > 0.02 ? (
+						{shut > 0.02 || iris ? (
 				<group rotation={[Math.PI - lowB, 0, 0]}>
 					<Part g={G.cap(er * 1.055, seg, 0.5)} c={skin} s={[1.02, 1, 0.93]} ink={R * 0.04} shadow={false} />
 				</group>
@@ -670,7 +699,9 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	const seg = low ? 16 : 32;
 	const open = 1 - clamp01(p.blink ?? 0);
 	const sq = clamp01(p.squeeze ?? 0);
-	const es = (p.eyeScale ?? 1) * (look.bigEyes ?? 1) * (look.bigEyes ? 1 : KID_EYE) * (look.eyeK ?? 1);
+		// human eyes don't balloon with fear: the lids open up instead
+	const es = (look.iris ? 1 : p.eyeScale ?? 1) * (look.bigEyes ?? 1) * (look.bigEyes ? 1 : KID_EYE) * (look.eyeK ?? 1);
+	const wide = clamp01(((p.eyeScale ?? 1) - 1) / 0.12);
 	const pu = p.pupil ?? [0, 0];
 	const brow = p.brow ?? 0;
 	const bc = look.brows ?? shade(look.old ? '#9a9aa4' : look.hair, 0.78);
@@ -698,8 +729,8 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			{face ? (<>
 			{/* big round nose */}
 			<Part g={G.sphere(R * 0.12, 18)} c={mix(skin, '#f08a7a', 0.06)} p={[0, noseY, surfZ(R, 0, noseY) - R * 0.03 + R * (look.glasses ? 0.04 : 0)]} s={[1, 0.95, 0.55]} ink={R * 0.012} shadow={false} />
-			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} />
-			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} />
+			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} iris={look.iris} wide={wide} />
+			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} iris={look.iris} wide={wide} />
 			{/* thick brows above the eyeballs: inner ends lift when worried, drop when angry */}
 			{[1, -1].map((sd) => {
 				const bx = sd * R * ex;
@@ -1325,7 +1356,7 @@ export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: 
 					<Torso look={look} />
 					<Arm look={look} p={pose} side={1} />
 					<Arm look={look} p={pose} side={-1} />
-					<group position={[0, D.torso, 0]} rotation={new THREE.Euler(pose.headPitch ?? 0, (pose.headYaw ?? 0) - 0.8 * r.tw, pose.headRoll ?? 0, 'YXZ')}>
+					<group position={[0, D.torso, 0]} rotation={new THREE.Euler(pose.headPitch ?? 0, (pose.headYaw ?? 0) - 0.8 * r.twW, pose.headRoll ?? 0, 'YXZ')}>
 						{/* long neck */}
 						<Part g={G.cyl(D.neckR, D.neckR * 1.08, D.neck + D.headR * 0.5, 14)} c={look.skin} p={[0, (D.neck + D.headR * 0.5) / 2 - 0.01, 0]} ink={0.008} />
 						<group position={[0, headOff(D), 0]}>

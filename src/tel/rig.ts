@@ -405,7 +405,20 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 	const acts = new Map<string, Act>();
 	const ctx: Ctx = {t, acts, pts};
 	const lidOf = new Map<string, number>();
-	const runInfo = new Map<string, {ph: number; st: number; runK: number}>();
+		const runInfo = new Map<string, {ph: number; st: number; runK: number}>();
+	// body yaw at another moment (face keys + walk heading), to know how fast someone is turning
+	const yawAt = (cc: Compiled, tt: number, p: V3): number => {
+		const mm = posAt(cc, tt);
+		const fs = segAt(cc.face, tt);
+		const a0 = yawFor(cc, fs.cur.prev, p, posOf, pts);
+		const a1 = yawFor(cc, fs.cur.v, p, posOf, pts);
+		let y = a0 + wrapPi(a1 - a0) * fs.u;
+		if (mm.dir && !mm.back) {
+			const hd = Math.atan2(mm.dir[0], mm.dir[2]);
+			y = y + wrapPi(hd - y) * ease(Math.min(mm.moveU / 0.12, (1 - mm.moveU) / 0.18, 1));
+		}
+		return y;
+	};
 	// pass 1: bodies
 	for (const cc of cast) {
 		const c = cc.c;
@@ -421,9 +434,29 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			const k = ease(Math.min(m.moveU / 0.12, (1 - m.moveU) / 0.18, 1));
 			yaw = yaw + wrapPi(hd - yaw) * k;
 		}
-		const run = m.run ? 1 : 0;
-		const st = clamp01(m.speed / 0.75) * (run ? 1.25 : 0.72);
-		const ph = (m.dist / (run ? 1.45 : 0.7)) * Math.PI * 2 + hash(c.key.length * 7.1) * 6;
+				const run = m.run ? 1 : 0;
+		const still = !!c.still;
+		const seedF = hash(c.key.length * 5.3 + c.key.charCodeAt(0) * 0.7);
+		const upright = (1 - pv.sit) * (1 - pv.kneel) * (1 - pv.fours) * (1 - pv.crouch);
+		const sp = (tt: number) => posAt(cc, tt).speed;
+		// turning on the spot: people step their feet round instead of spinning on them
+		const rate = Math.abs(wrapPi(yaw - yawAt(cc, t - 0.1, m.p))) / 0.1;
+		const nearWalk = Math.max(m.speed, sp(t - 0.3), sp(t + 0.3));
+		const turnK = still ? 0 : clamp01((rate - 0.7) / 2.2) * upright * (1 - clamp01(nearWalk / 0.08));
+		const stW = clamp01(m.speed / 0.75) * (run ? 1.25 : 0.72);
+		const st = stW + 0.3 * turnK;
+		const ph = turnK > 0.001 ? t * Math.PI * 2 * 1.8 + seedF * 6 : (m.dist / (run ? 1.45 : 0.7)) * Math.PI * 2 + hash(c.key.length * 7.1) * 6;
+		// lean into the first steps, settle back on the stop; a slight forward carriage while walking
+		const acc = (sp(t + 0.06) - sp(t - 0.06)) / 0.12;
+		const leanWalk = still ? 0 : Math.max(-0.08, Math.min(0.11, acc * 0.05)) + 0.05 * stW * (1 - run);
+		// getting up / getting down: the chest goes forward over the feet in the middle of it
+		const ps = segAt(cc.post, t);
+		const lowP = (q: Post) => q === 'sit' || q === 'kneel';
+		const leanPost = lowP(ps.cur.prev) !== lowP(ps.cur.v) && ps.cur.prev !== 'fours' && ps.cur.v !== 'fours' ? 0.34 * Math.sin(Math.PI * ps.u) : 0;
+		// standing still is never still: a slow weight shift and a little drift
+		const idle = still ? 0 : (1 - clamp01(m.speed / 0.2)) * (1 - turnK);
+		const swayS = idle * (upright * 0.022 * Math.sin(t * 0.85 + seedF * 6) + 0.008 * nz(t * 0.4, seedF * 9));
+		const swayF = idle * (0.012 * Math.sin(t * 0.55 + seedF * 4) + 0.006 * nz(t * 0.3, seedF * 5));
 		runInfo.set(c.key, {ph, st, runK: run});
 		let face = faceAt(cc, t);
 		// the voice tag of the line being said takes over the face
@@ -433,11 +466,10 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			const k = se.k * 0.85;
 			face = {brow: lerp(face.brow, b.brow, k), eye: lerp(face.eye, b.eye, k), grin: lerp(face.grin, b.grin, k), squeeze: lerp(face.squeeze, b.squeeze, k), shiver: lerp(face.shiver, b.shiver, k), roll: lerp(face.roll, b.roll, k), lid: lerp(face.lid, b.lid, k), mouth: k > 0.5 ? b.mouth : face.mouth, tears: lerp(face.tears, b.tears, k)};
 		}
-		const still = !!c.still;
-		lidOf.set(c.key, face.lid);
+				lidOf.set(c.key, face.lid);
 		const breathe = still ? 0 : Math.sin(t * (1.6 + fear * 1.4) + hash(c.key.length) * 6) * (0.012 + 0.02 * fear);
 		const shiv = still ? 0 : face.shiver * (Math.sin(t * 23 + c.key.length) * 0.5 + Math.sin(t * 31) * 0.5);
-		const lean = numAt(cc.lean, t) + run * st * 0.16 + breathe;
+				const lean = numAt(cc.lean, t) + run * st * 0.16 + breathe + leanWalk + leanPost + swayF;
 		const y = numAt(cc.y, t);
 		const bob = run ? 0.028 * Math.abs(Math.sin(ph)) : 0;
 		const hideK = cc.hide.filter((h) => h.t <= t).pop();
@@ -450,7 +482,7 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			crouch: pv.crouch,
 			fours: pv.fours,
 			lean,
-			sideLean: numAt(cc.side, t) + shiv * 0.012,
+						sideLean: numAt(cc.side, t) + shiv * 0.012 + swayS,
 			brow: face.brow,
 						eyeScale: 1 + (face.eye - 1) * 0.4,
 			grin: face.grin,
@@ -478,18 +510,47 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 			const pitch = -Math.atan2(p[1] - h[1], Math.max(0.05, dist2(h, p)));
 			return [yawT, pitch];
 		};
-		const [y0, p0] = ang(ls.cur.prev);
+				const [y0, p0] = ang(ls.cur.prev);
 		const [y1, p1] = ang(ls.cur.v);
-		let hy = y0 + wrapPi(y1 - y0) * ls.u;
-		let hp = lerp(p0, p1, ls.u);
-		// the body takes up what the neck can't
+		const dY = Math.abs(wrapPi(y1 - y0));
+		const lt = t - ls.cur.t;
+		// the eyes jump to a new target first (a saccade); the head follows a beat later (slower on big
+		// turns, with a tiny settle); the shoulders come round last
+		const hd = Math.max(ls.cur.d, 0.2 + 0.24 * dY);
+		const hu0 = clamp01((lt - 0.05) / hd);
+		const hu = ease(hu0) + 0.05 * Math.sin(Math.PI * hu0) * hu0;
+		const eu = ease(clamp01(lt / 0.07));
+		const bu = ease(clamp01((lt - 0.14) / (hd * 1.5)));
+		const hyRaw = y0 + wrapPi(y1 - y0) * hu;
+		let hp = lerp(p0, p1, hu);
+		const eyY = y0 + wrapPi(y1 - y0) * eu;
+		const eyP = lerp(p0, p1, eu);
+		const ri0 = runInfo.get(c.key)!;
+		const twist = a.still || (base.fours ?? 0) > 0.3 ? 0 : Math.max(-0.32, Math.min(0.32, 0.3 * (y0 + wrapPi(y1 - y0) * bu))) * (1 - clamp01(ri0.st / 0.2));
+		// the neck turns so far; past that the eyes take the rest
 		const HY = 1.05;
-		let pupX = 0;
-		if (Math.abs(hy) > HY) {
-			pupX = clamp01((Math.abs(hy) - HY) / 0.5) * Math.sign(hy);
-			hy = Math.sign(hy) * HY;
-		}
+		const hy = Math.max(-HY, Math.min(HY, hyRaw - twist));
 		hp = Math.max(-0.6, Math.min(0.55, hp));
+		const clampA = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+		const pupX = clampA(Math.tan(clampA(eyY - hy - twist, 0.5)) / 0.42, 1.15);
+		const pupY = clampA(-Math.tan(clampA(eyP - hp, 0.4)) / 0.42, 0.8);
+		// little eye darts between things (more when scared); Pip barely moves her eyes
+		const sd = c.key.length * 1.7 + c.key.charCodeAt(0) * 0.31;
+		const sper = Math.max(0.5, 1.15 - 0.6 * fear);
+		const sT = t + hash(sd) * 3;
+		const si = Math.floor(sT / sper);
+		const sAmp = a.still ? 0 : c.key === 'PIP' ? 0.2 : 1;
+		const lastJump = (i: number) => {
+			for (let j = i; j > i - 4; j--) if (hash(j * 3.17 + sd) > 0.42) return j;
+			return i - 4;
+		};
+		const sOf = (i: number): [number, number] => [(hash(i * 12.9898 + sd) - 0.5) * (0.26 + 0.34 * fear) * sAmp, (hash(i * 78.233 + sd) - 0.5) * 0.14 * sAmp];
+		const jB = lastJump(si);
+		const sB = sOf(jB);
+		const sA = sOf(lastJump(jB - 1));
+		const sk = ease(clamp01((sT - jB * sper) / 0.05));
+		// a blink rides on a big head turn
+		const tb = !a.still && dY > 0.55 && lt >= 0 && lt < 0.22 ? Math.sin((Math.PI * lt) / 0.22) * 0.95 : 0;
 		// talking: lip-sync, head nods on stressed words, a little sway
 		const ln = lineOf(c.key, t);
 		const talk = talkOf(c.key, t);
@@ -500,15 +561,19 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		let jolt = 0;
 		for (const s of startles) if (!s.who || s.who.includes(c.key)) jolt = Math.max(jolt, kick(t, s.t, 0.08, 0.7) * (s.k ?? 1));
 		if (a.still) jolt = 0;
+				const up = (1 - (base.sit ?? 0)) * (1 - (base.kneel ?? 0)) * (1 - (base.fours ?? 0));
 		let pose: KidPose = {
 			...base,
-			headYaw: hy + nz(t * 0.35, c.key.length * 2.1) * (a.still ? 0 : 0.05),
-			headPitch: hp - nod * 0.05 - jolt * 0.12 + nz(t * 0.3, c.key.length * 3.7) * (a.still ? 0 : 0.03),
-			pupil: [pupX * 0.6, 0],
-			blink: Math.max(a.still ? 0 : blinkAt(t, c.key.length * 3 + c.key.charCodeAt(1)) * (1 - jolt), lidOf.get(c.key) ?? 0),
+			twist,
+			headYaw: hy + nz(t * 0.35, c.key.length * 2.1) * (a.still ? 0 : 0.04),
+			headPitch: hp - nod * 0.05 - jolt * 0.12 + nz(t * 0.3, c.key.length * 3.7) * (a.still ? 0 : 0.025),
+			pupil: [clampA(pupX + lerp(sA[0], sB[0], sk), 1.2), clampA(pupY + lerp(sA[1], sB[1], sk), 0.85)],
+			blink: Math.max(a.still ? 0 : Math.max(blinkAt(t, c.key.length * 3 + c.key.charCodeAt(1)), tb) * (1 - jolt), lidOf.get(c.key) ?? 0),
 			eyeScale: (base.eyeScale ?? 1) + jolt * 0.1,
 			brow: Math.min(1, (base.brow ?? 0) + jolt * 0.6),
-			lean: (base.lean ?? 0) - jolt * 0.14,
+			// startle: duck a little at the knees and pull back; stressed words push the chest forward a touch
+			crouch: Math.min(1, (base.crouch ?? 0) + jolt * 0.2 * up),
+			lean: (base.lean ?? 0) - jolt * 0.14 + nod * 0.03,
 		};
 		if (ln) {
 			pose.mouth = loud ? 'shout' : 'o';

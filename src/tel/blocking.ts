@@ -7,12 +7,13 @@ import {flashAt} from './plan';
 import {gripWorld} from '../sign/Kid';
 import {LANTERN_TOP} from './props';
 import {P1} from './b1';
+import {P2} from './b2';
 
 // =====================================================================
 // The whole film's blocking: every part's keys merged per character, compiled once (module level,
 // identical in every render tab), then evaluated as a pure function of t.
 // =====================================================================
-const PARTS: PartData[] = [P1];
+const PARTS: PartData[] = [P1, P2];
 const LOOKS: Record<string, KidLook> = {SAM, TESSA, MILO, JADA, BEN, PIP, PIPD: PIP_DROWNED, RAY, MOM};
 const merged = new Map<string, Key[]>();
 for (const p of PARTS) for (const [k, ks] of Object.entries(p.keys)) merged.set(k, [...(merged.get(k) ?? []), ...ks]);
@@ -74,13 +75,13 @@ const lanternAt = (t: number, ctx: Ctx): LanternS => {
 			const dx = p[0] - a.pos[0];
 			const dz = p[2] - a.pos[2];
 			const dl = Math.hypot(dx, dz) || 1;
-			push = [(dx / dl) * 0.28, 0.05, (dz / dl) * 0.28];
+			push = [(dx / dl) * 0.4, 0.05, (dz / dl) * 0.4];
 		}
 	}
 	// the lantern gutters a little (never strobes: under 2 Hz)
 	const flick = 1 + 0.05 * Math.sin(t * 7.1) * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 11.3 + 1);
 		const flame: V3 = [p[0], p[1] - LANTERN_TOP + 0.1, p[2]];
-	return {p, flame, light: addv(flame, push), on: clamp01(on) * flick, held: !!holder, holder, sway, k};
+	return {p, flame, light: addv(flame, push), on: clamp01(on) * flick, held: !!holder, holder, sway, k: holder ? k * 0.5 : k};
 };
 export type Frame = {
 	t: number;
