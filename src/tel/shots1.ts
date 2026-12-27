@@ -42,7 +42,8 @@ export const SHOTS1: Shot[] = [
 	{t: T('P02') - 0.15, k: 'look', pos: [1.45, 1.3, -1.0], to: 'PIP', fov: 46},
 	{t: T('T02') - 0.15, k: 'ots', who: 'PIP', to: 'TESSA', d: 0.5, side: 0.25, fov: 40},
 	{t: T('P03') - 0.15, k: 'cu', who: 'PIP', side: -0.3, d: 1.0, fov: 40},
-	{t: T('S01') - 0.15, k: 'cu', who: 'SAM', side: 0.35, fov: 40, push: 0.1},
+		// (S01 is Sam's inner voice: hold on Pip, the one nobody could say no to)
+
 	
 	// lining up on the rug (the master from the lake window)
 	{t: T('T03') - 0.15, k: 'cam', pos: [-0.2, 1.55, -2.15], tgt: [-0.2, 0.5, 0.3], fov: 52},
@@ -51,7 +52,8 @@ export const SHOTS1: Shot[] = [
 	{t: T('P05') - 0.15, k: 'cu', who: 'PIP', side: 0.0, d: 1.05, fov: 38, push: 0.12},
 	// her small hands cup Sam's ear; drops of water fall
 	{t: T('#cup_ear'), k: 'cam', pos: [-0.04, 0.9, -0.88], tgt: [0.76, 0.7, 0.04], fov: 40, push: 0.08},
-	{t: T('S02') - 0.1, k: 'cu', who: 'SAM', side: -0.35, fov: 38, push: 0.1},
+		// Sam's inner voice: through his eyes, he turns to look at Pip and her small wet hands
+	{t: T('S02') - 0.1, k: 'pov', to: 'PIP', fov: 56},
 	// the chain, ear to ear
 	{t: T('S03') - 0.55, k: 'two', who: 'SAM', b: 'TESSA', d: 0.95, fov: 42},
 	{t: T('T04') - 0.55, k: 'two', who: 'TESSA', b: 'MILO', d: 0.95, fov: 42},

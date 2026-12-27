@@ -69,7 +69,7 @@ export const SHOTS4: Shot[] = [
 	// "The right number?"
 	{t: T('J12') - 0.1, k: 'look', pos: [0.15, 1.4, -0.15], to: 'JADA', fov: 42},
 	// "Wait... why were we ever six?" all of them, and Pip backing away with the light
-	{t: W('J12', 'wait') - 0.15, k: 'cam', pos: [0.6, 2.1, -2.15], tgt: [0.15, 0.85, 0.45], fov: 52, push: 0.06},
+	{t: W('J12', 'why') - 0.15, k: 'cam', pos: [1.12, 1.45, 1.2], tgt: [-0.1, 1.0, -0.4], fov: 50, push: 0.05}, // Jada 3/4 front (her lips read), Pip backing off facing us, Ben to the phone behind
 	// Ben picks up Milo's phone
 		{t: T('#phone_pick') - 0.2, k: 'cam', pos: [-1.78, 1.15, -1.58], tgt: [-0.95, 0.4, -0.62], fov: 50},
 	// "Milo's phone. It was recording."

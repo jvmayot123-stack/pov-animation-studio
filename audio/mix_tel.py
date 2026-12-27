@@ -216,10 +216,10 @@ E phone_flicker 2.4 0.1
 L S22 0.1
 E water 3.8 0.1
 L S23 0.05
-L T19 0.4
-L P14 0.2
+L T19 0.4 mouth=TESSA
+L P14 0.2 mouth=PIP
 E muffled_chain 3.0 0.1
-L M14 0.1
+L M14 0.1 mouth=MILO
 E eye 2.6 0.1
 L P15 0.05
 L S24 0.15
@@ -267,7 +267,7 @@ E chase_f1 1.3 0
 E chase_f2 1.3 0
 L M15 0.1
 E chase_crash 1.5 0.1
-L T22 0.05
+L T22 0.05 mouth=TESSA
 E chase_f3 1.4 0.1
 L B08 0.05
 E hide 3.0 0.1
@@ -400,6 +400,12 @@ def envelope(x):
     for i in range(n):
         v = v + (o[i] - v) * (0.7 if o[i] > v else 0.5)
         env[i] = v
+    # the band filter rings at the clip's first sample: a lone spike that flashed the mouth open before the first word
+    if env[0] > 0.15 and env[1] <= env[0] * 0.6:
+        i = 0
+        while i + 1 < n and env[i + 1] <= env[i]:
+            env[i] = 0.0; i += 1
+        if env[i] < 0.05: env[i] = 0.0
     lo_ = rms(band(x, 250, 1000)); hi_ = rms(band(x, 1800, 5000))
     shp = np.clip((20 * np.log10(hi_ / lo_) + 22) / 22, 0, 1)
     sm = np.zeros(n); v = 0.5
@@ -1037,6 +1043,7 @@ js = json.loads(m_[m_.rindex('{'):m_.rindex('}') + 1])
 af = f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={js['input_i']}:measured_TP={js['input_tp']}:measured_LRA={js['input_lra']}:measured_thresh={js['input_thresh']}:offset={js['target_offset']}:linear=true"
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-af', af, '-ar', str(SR), 'public/tel_mix.wav'], check=True)
 
+FLASH.append((313.45, 0.45))  # a silent flash added for Part 3 (it was patched into the plan by hand)
 FLASH.sort()
 json.dump({'dur': DUR, 'frames': round(DUR * 30), 'fps': 30, 'envHz': HZ, 'lines': lines_out,
            'events': [{'k': k, 's': round(a, 3), 'e': round(b, 3)} for k, (a, b) in ev.items()],

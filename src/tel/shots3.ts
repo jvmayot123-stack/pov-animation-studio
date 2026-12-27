@@ -9,6 +9,8 @@ const four = W('T16', 'four');
 // the vote master: over Tessa's shoulder from the lake side, the couch (and what's behind it) in the back
 // (high, so the hands and heads in front never cover the couch back)
 const VOTE: Shot = {t: 0, k: 'cam', pos: [0.45, 2.15, -2.2], tgt: [-0.05, 0.75, 0.8], fov: 50};
+// the reverse: high over the couch end, looking at Tessa's face over the circle, so her lips read while the hands go up
+const FRONT: Shot = {t: 0, k: 'cam', pos: [-0.2, 2.2, 1.0], tgt: [-0.3, 0.85, -0.55], fov: 50};
 export const SHOTS3: Shot[] = [
 	// PART 3 card: the front door, Tessa by it, the others frozen
 	{t: T('#part3'), k: 'cam', pos: [0.95, 1.6, -0.9], tgt: [-1.0, 1.05, 1.9], fov: 50},
@@ -48,18 +50,18 @@ export const SHOTS3: Shot[] = [
 	{t: T('M11') - 0.15, k: 'cu', who: 'MILO', side: 0.3, fov: 40},
 	{t: T('T13') + 0.3, k: 'cu', who: 'TESSA', side: -0.25, d: 1.2, fov: 42, push: 0.08},
 	{t: T('P13') - 0.15, k: 'cu', who: 'PIP', side: 0.2, d: 1.1, fov: 40},
-	{...VOTE, t: T('T14') - 0.15, push: 0.08},
+		{t: T('T14') - 0.15, k: 'cu', who: 'TESSA', side: 0.25, d: 1.3, fov: 42, push: 0.06},
 	// the closet (the rules still scratched inside the open door)
-	{t: W('T14', 'closet') - 0.15, k: 'cam', pos: [0.8, 1.4, 0.9], tgt: [2.2, 1.0, 2.75], fov: 46},
+	{t: W('T14', 'Until') - 0.15, k: 'cam', pos: [0.8, 1.4, 0.9], tgt: [2.2, 1.0, 2.75], fov: 46},
 	{t: T('S19') - 0.15, k: 'cu', who: 'SAM', side: 0.3, fov: 40},
 	// hands up for Milo... hands up for Sam
-	{...VOTE, t: T('T15') + 0.3},
+		{...FRONT, t: T('T15') - 0.05},
 	// lightning: Pip's sleeves hang empty...
 	{t: tFlash - 0.34, k: 'cu', who: 'PIP', side: 0.2, d: 1.15, fov: 40},
 	// ...and a 4th small pale hand is up behind the couch
 	{t: tFlash + 0.3, k: 'cam', pos: [-0.25, 1.3, 0.4], tgt: GHOST, fov: 42},
 	// one... two... three...
-	{...VOTE, t: W('T16', 'one') + 0.2},
+		{t: W('T16', 'One,') - 0.25, k: 'cu', who: 'TESSA', side: -0.3, d: 1.3, fov: 42},
 	// four?
 	{t: four - 0.2, k: 'cam', pos: [-0.15, 1.35, 0.45], tgt: GHOST, fov: 40, push: 0.12},
 	{t: T('M12') + 0.2, k: 'cu', who: 'MILO', side: 0.3, fov: 42},
