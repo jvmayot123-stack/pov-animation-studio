@@ -49,6 +49,7 @@ export type KidPose = {
 	stride?: number;
 	crouch?: number;
 	kneel?: number;
+	sit?: number; // sitting back on the heels (knees on the floor in front, shins flat behind)
 	fours?: number;
 	lean?: number;
 	sideLean?: number;
@@ -139,6 +140,7 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	const cr = clamp01(p.crouch ?? 0);
 	const kn = clamp01(p.kneel ?? 0);
 	const fo = clamp01(p.fours ?? 0);
+	const si = clamp01(p.sit ?? 0);
 	const legs = [0, 1].map((i) => {
 		const phi = ph + (i === 0 ? 0 : Math.PI);
 		// walking: forward swing is negative x-rotation
@@ -152,10 +154,13 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 		// on hands and knees: thighs straight down, shins flat behind
 		th = lerp(th, -0.05, fo);
 		k = lerp(k, 1.62, fo);
+		// sitting on the heels: thighs forward and down to the knees, shins flat on the floor behind
+		th = lerp(th, -1.0, si);
+		k = lerp(k, 2.62, si);
 		// heel strike (toe up) when the leg lands in front, toe-off (heel up) as it pushes off behind
-		const free = (1 - cr) * (1 - kn) * (1 - fo);
+		const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si);
 		const roll = st * free * (-0.2 * Math.max(0, Math.sin(phi)) + 0.3 * Math.max(0, -Math.sin(phi + 0.5)));
-		return {th, kn: k, ft: -(th + k) * (1 - fo) + fo * 0.9 + roll, spread: 0};
+		return {th, kn: k, ft: lerp(-(th + k) * (1 - fo) + fo * 0.9 + roll, 0.1, si), spread: 0};
 	});
 	// walking: the hip rides on whichever leg reaches lowest, so the standing foot stays on the ground
 	// (lowest when the legs are spread at heel strike, highest at mid-stance)
@@ -170,8 +175,9 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	let hipY = stand - drop - cr * (D.thigh * 0.78);
 	hipY = lerp(hipY, D.thigh + 0.07, Math.max(kn, 0));
 	hipY = lerp(hipY, D.thigh + 0.075, fo);
+	hipY = lerp(hipY, D.thigh * Math.cos(1.0) + D.legR * 1.05, si);
 	const L = (p.lean ?? 0) + cr * 0.35;
-	const free = (1 - cr) * (1 - kn) * (1 - fo);
+	const free = (1 - cr) * (1 - kn) * (1 - fo) * (1 - si);
 	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs, tw: 0.075 * st * Math.sin(ph) * free, sx: -0.011 * st * Math.cos(ph) * free};
 };
 // world position of a point given in torso space (origin = hip pivot)

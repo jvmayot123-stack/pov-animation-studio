@@ -9,6 +9,7 @@ import {SignStory4} from './sign/Story4';
 import {Probe4} from './sign/Probe4';
 import {plan as plan4} from './sign/plan4';
 import {TelCast} from './tel/TelCast';
+import {TelSet} from './tel/TelSet';
 
 export const Root: React.FC = () => (
 	<>
@@ -20,5 +21,6 @@ export const Root: React.FC = () => (
 		<Composition id="CastCard" component={CastCard} durationInFrames={1} fps={30} width={1920} height={1080} />
 		<Composition id="CastHands" component={CastHands} durationInFrames={1} fps={30} width={1920} height={1080} />
 		<Composition id="TelCast" component={TelCast} durationInFrames={1} fps={30} width={1920} height={1080} />
+		<Composition id="TelSet" component={TelSet} durationInFrames={1} fps={30} width={1920} height={1080} />
 	</>
 );
