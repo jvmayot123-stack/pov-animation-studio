@@ -72,7 +72,7 @@ export const Torch: React.FC<{p: V3; dir: V3; quat?: THREE.Quaternion; on?: numb
 	);
 };
 // a small child's hand, pale and wet (palm down, fingers along +z); `curl` 0 flat .. 1 gripping
-export const SmallHand: React.FC<{p: V3; rot?: V3; s?: number; curl?: number; col?: string}> = ({p, rot = [0, 0, 0], s = 1, curl = 0.2, col = '#b9c9cf'}) => (
+export const SmallHand: React.FC<{p: V3; rot?: V3; s?: number; curl?: number; col?: string; drips?: boolean}> = ({p, rot = [0, 0, 0], s = 1, curl = 0.2, col = '#b9c9cf', drips = true}) => (
 	<group position={p} rotation={[rot[0], rot[1], rot[2], 'YXZ']} scale={s}>
 		<Part g={G.rbox(0.052, 0.018, 0.058, 0.009, 2)} c={col} ink={0.003} />
 		{[-0.019, -0.006, 0.007, 0.019].map((x, i) => {
@@ -90,7 +90,7 @@ export const SmallHand: React.FC<{p: V3; rot?: V3; s?: number; curl?: number; co
 			<Part g={G.capsule(0.0068, 0.028, 6)} c={col} p={[0, 0, 0.016]} r={[Math.PI / 2, 0, 0]} ink={0.002} />
 		</group>
 		{/* drips */}
-		{[0, 1].map((i) => (
+				{(drips ? [0, 1] : []).map((i) => (
 			<Part key={i} g={G.sphere(0.004, 6)} c="#d8f0ff" p={[-0.012 + i * 0.024, -0.012, 0.01 + i * 0.02]} s={[0.8, 1.4, 0.8]} ink={false} shadow={false} />
 		))}
 	</group>

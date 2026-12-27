@@ -13,7 +13,7 @@ import {Lantern} from './props';
 import {TelLights, Beam} from './lights';
 import {Phone, Torch, Keyhole, UnderDoorLight, Seep, Match, SmallHand, Ripples, dirOf} from './props2';
 import {frameAt, Frame} from './blocking';
-import {cameraAt, setShots} from './camera';
+import {cameraAt, setShots, CamOut} from './camera';
 import {Act, resolveTgt} from './rig';
 import {KEYHOLE} from './stage';
 import {T} from './plan';
@@ -35,8 +35,8 @@ const FloorWater: React.FC<{v: number; t: number}> = ({v, t}) => {
 	if (v < 0.01) return null;
 	const c = MILO_RING;
 	return (
-		<group position={[c[0], 0.006, c[2]]}>
-			<mesh rotation={[-Math.PI / 2, 0, 0]} scale={0.2 + 0.8 * v} geometry={G.circle(0.62, 32)} material={mat('#04080b', {sheen: true})} />
+				<group position={[c[0], 0.013, c[2]]}>
+			<mesh rotation={[-Math.PI / 2, 0, 0]} scale={0.2 + 0.8 * v} geometry={G.circle(0.62, 32)} material={mat('#04080b')} />
 			{[0, 1, 2].map((i) => {
 				const u = (t * 0.6 + i / 3) % 1;
 				return <mesh key={i} position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={(0.1 + 0.5 * u) * v} geometry={G.torus(1, 0.02, Math.PI * 2, 32)} material={mat('#2a3a46', {opacity: Math.round(8 * 0.6 * (1 - u)) / 8})} />;
@@ -106,11 +106,125 @@ const JOLTS: [number, number, number][] = [
 	[T('#pip_flash') + 0.05, 0.01, 0.4],
 	[T('#blowout') + 0.08, 0.016, 0.5],
 ];
-export const TelScene: React.FC<{t: number}> = ({t}) => {
+// Part 4: Milo's phone video. Played back, the scene runs again from the moment in the dark (the same lines, the
+// same seconds), seen through his phone's lens: hand-held, his flashlight the only light. Then (matching the sound)
+// he screams and sinks, SPLASH, the phone drops and spins on the boards, looks up at Pip... and a small wet hand
+// reaches for the lens.
+export const VID_S = T('#video');
+export const VID_E = T('#video_splash e');
+const VID_OFF = T('M14@vid') - T('M14');
+const W14 = (w: string) => T(`w:M14:${w}`);
+const VID_HOLD = W14('ahhhhh') - 0.1; // story state held while he screams
+const VID_GONE = W14('ahhhhh') + 0.64; // story state once he's gone (lantern still out)
+export const V_SPLASH = T('#video_splash') + 0.9;
+const V_FALL = V_SPLASH + 0.25;
+const V_LAND = V_FALL + 0.33;
+export const V_HAND = T('#video_splash') + 2.35;
+export const V_GLITCH = T('#video_splash') + 3.0;
+const VID_FOV = 64;
+const ss = (a: number, b: number, x: number) => {
+	const u = clamp01((x - a) / (b - a));
+	return u * u * (3 - 2 * u);
+};
+const lerp3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+const norm3 = (a: V3): V3 => {
+	const l = Math.hypot(a[0], a[1], a[2]) || 1;
+	return [a[0] / l, a[1] / l, a[2] / l];
+};
+const vidStateT = (tIn: number) => (tIn >= V_SPLASH ? VID_GONE : Math.min(tIn - VID_OFF, VID_HOLD));
+// where the phone ends up looking once it stops spinning: up at Pip
+const pipFromPhone = (f: Frame) => {
+	const p = f.ctx.acts.get('PIP');
+	return p ? Math.atan2(p.pos[0] - MILO_PHONE_AT[0], p.pos[2] - MILO_PHONE_AT[2]) : 2.4;
+};
+const phoneCam = (f: Frame, held: Held[], tIn: number): CamOut => {
+	const tv = tIn - VID_OFF; // live story time (the scene itself is held once he screams)
+	const scream = ss(W14('ahhhhh') - 0.15, W14('ahhhhh') + 0.15, tv);
+	if (tIn < V_SPLASH) {
+		const m = held.find((h) => h.who === 'MILO');
+		const milo = f.ctx.acts.get('MILO');
+						// just ahead of his fingers, a touch to his right (the phone is in his right hand: his left arm stays out of the lens)
+				const rt = milo ? rotY([-0.1, 0.04, 0], milo.pose.rotY ?? 0) : [0, 0, 0];
+		const lens: V3 = m ? addv(addv(m.lens, scalev(m.dir, 0.07)), rt as V3) : milo ? addv(milo.pos, [0, 0.9, 0]) : [MILO_RING[0], 0.9, MILO_RING[2]];
+		// aim: Pip's face, then down to her hand on his, then the boards going to water under him
+		const face = resolveTgt(f.ctx, 'PIP');
+		const hands = resolveTgt(f.ctx, 'PIP.hand');
+		const fw = milo ? rotY([0, 0, 0.32], milo.pose.rotY ?? 0) : [0, 0, 0.3];
+		const floor: V3 = [(milo?.pos[0] ?? MILO_RING[0]) + fw[0], 0, (milo?.pos[2] ?? MILO_RING[2]) + fw[2]];
+		let aim = lerp3(face, hands, ss(W14('hand') - 0.35, W14('hand') + 0.25, tv));
+		aim = lerp3(aim, floor, ss(W14('cold') + 0.05, W14('cold') + 0.6, tv));
+				// screaming: the picture swings up off the black water to Pip standing over him, and back
+		aim = lerp3(aim, [floor[0] * 0.5 + face[0] * 0.5, 0.35, floor[2] * 0.5 + face[2] * 0.5], scream);
+				const k = 1 + 4 * scream; // hand-held, then thrashing (big but smooth: no frame-to-frame jumps)
+		const w = (s1: number, s2: number, a: number) => nz(tIn * s1 * (1 + 0.35 * scream), s2) * a * k;
+		// he sinks as he screams: the lens drops toward the water
+		const sink = 0.25 * ss(W14('ahhhhh'), V_SPLASH - VID_OFF, tv);
+		let p: V3 = [lens[0] + w(1.7, 1.1, 0.006), lens[1] - sink + w(2.1, 2.3, 0.005), lens[2] + w(1.5, 3.7, 0.006)];
+		// never inside (or right up against) Pip's head
+		const off: V3 = [p[0] - face[0], p[1] - face[1], p[2] - face[2]];
+		const od = Math.hypot(off[0], off[1], off[2]);
+		if (od < 0.4) p = addv(face, scalev(off, 0.4 / Math.max(od, 1e-3)));
+		const d = norm3([aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]]);
+		return {
+			pos: p,
+			tgt: [p[0] + d[0] * 2 + w(1.3, 4.9, 0.06), p[1] + d[1] * 2 + w(1.6, 5.3, 0.05), p[2] + d[2] * 2 + w(1.2, 6.1, 0.06)],
+			fov: VID_FOV,
+			roll: w(0.9, 7.3, 0.035),
+			idx: -1,
+			pov: false,
+		};
+	}
+	// SPLASH: the phone drops out of his hand, tumbling, and spins on the boards
+	const end = pipFromPhone(f);
+	const g = Math.max(0, tIn - V_FALL);
+	const y = tIn < V_LAND ? Math.max(0.035, 0.6 - 4.9 * g * g) : 0.035 + Math.max(0, Math.sin((tIn - V_LAND) * 18) * 0.02 * Math.exp(-(tIn - V_LAND) * 9));
+	const base: V3 = [MILO_PHONE_AT[0], y, MILO_PHONE_AT[2]];
+	let dir: V3;
+	let roll = 0;
+	if (tIn < V_LAND) {
+		const a = end - 6 + g * 11;
+		const b = -0.6 + g * 7;
+		dir = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
+		roll = g * 5;
+	} else {
+		const v2 = tIn - V_LAND;
+		const a = end - 5.2 * Math.exp(-2.3 * v2); // spinning, slowing to a stop facing Pip
+		const b = 1.12 + 0.05 * Math.exp(-3 * v2) * Math.sin(v2 * 20);
+		dir = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
+	}
+	return {pos: base, tgt: addv(base, scalev(norm3(dir), 2)), fov: VID_FOV, roll, idx: -1, pov: false};
+};
+// the small wet hand reaching down for the lens out of the dark (palm to the lens, fingers down the frame, the arm
+// running back up and away into the black ceiling and out of frame)
+const LensHand: React.FC<{c: CamOut; tIn: number}> = ({c, tIn}) => {
+	const u = ss(V_HAND, V_GLITCH - 0.05, tIn);
+	if (tIn < V_HAND) return null;
+	const d = norm3([c.tgt[0] - c.pos[0], c.tgt[1] - c.pos[1], c.tgt[2] - c.pos[2]]);
+	const dot = d[1];
+	const up = norm3([-d[0] * dot, 1 - d[1] * dot, -d[2] * dot]);
+			const dist = 0.55 - 0.33 * u;
+	const p: V3 = [c.pos[0] + d[0] * dist + up[0] * 0.09 * (1 - u), c.pos[1] + d[1] * dist + up[1] * 0.09 * (1 - u), c.pos[2] + d[2] * dist + up[2] * 0.09 * (1 - u)];
+		const dn: V3 = [-up[0], -up[1], -up[2]];
+	const x = norm3([d[1] * dn[2] - d[2] * dn[1], d[2] * dn[0] - d[0] * dn[2], d[0] * dn[1] - d[1] * dn[0]]);
+	const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(x), v(d), v(dn)));
+	return (
+		<group position={p} quaternion={q}>
+									<SmallHand p={[0, 0, -0.03]} s={1.2} curl={0.12 + 0.25 * (1 - u)} col="#56707a" drips={false} />
+			{/* the thin wet forearm, reaching down out of the dark (never a floating hand) */}
+			<group position={[0, 0, -0.05]} rotation={[Math.atan2(0.75, 0.66), 0, 0]}>
+				<Part g={G.capsule(0.019, 0.9, 8)} c="#56707a" p={[0, 0, -0.45]} r={[Math.PI / 2, 0, 0]} ink={0.003} />
+			</group>
+		</group>
+	);
+};
+export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 	const {camera, size} = useThree();
 	const cam3 = camera as THREE.PerspectiveCamera;
-	const f = frameAt(t);
-	let c = cameraAt(f);
+		const vid = tIn >= VID_S && tIn < VID_E;
+	const t = vid ? tIn - VID_OFF : tIn; // animation time (in the video, the replayed moment)
+	const f = frameAt(vid ? vidStateT(tIn) : t);
+	const held = heldLights(f);
+	let c = vid ? phoneCam(f, held, tIn) : cameraAt(f);
 	const dbg = (getInputProps() as {cam?: string}).cam;
 	if (dbg) {
 		const n = dbg.split(',').map(Number);
@@ -145,8 +259,7 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 	INK_FOCAL.value = size.height / (2 * Math.tan((c.fov * Math.PI) / 360));
 	INK_RES.value.set(size.width, size.height);
 		const camIn = inside(c.pos) || westOfCloset(c.pos);
-	// props in hands, and which two lights actually light the room
-		const held = heldLights(f);
+		// props in hands, and which two lights actually light the room
 	// shut in the coat closet, the camera sees only what lights the closet (and from outside, a light shut in
 	// there lights nothing); the two beams nearest the camera are the ones that light
 	const closetShut = 1 - clamp01(f.n('door.closet') / 0.3);
@@ -156,14 +269,17 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 		.filter((h) => h.on > 0.05 && !h.dead && (closetShut < 0.5 || inCloset(h.lens) === camCloset))
 		.sort((a, b) => dist2(a.lens, c!.pos) - dist2(b.lens, c!.pos))
 		.slice(0, 2)
-		.map((h) => ({p: addv(h.lens, scalev(h.dir, 0.01)), at: addv(h.lens, scalev(h.dir, 3)), on: h.on * Math.min(1, Math.max(0.22, (h.aimD / 2.1) ** 2))}));
+				.map((h) => ({p: addv(h.lens, scalev(h.dir, 0.01)), at: addv(h.lens, scalev(h.dir, 3)), on: h.on * Math.min(1, Math.max(0.22, (h.aimD / 2.1) ** 2)) * (vid && h.who === 'MILO' ? 0.07 : 1)}));
 		// the lit phone (not the torch) nearest the lens: its screen faces its holder, so the glow sits just behind it
 	const scr = held
 		.filter((h) => !h.torch && !h.dead && h.on > 0.05 && !(c!.pov && h.who === 'SAM') && (closetShut < 0.5 || inCloset(h.lens) === camCloset))
 		.sort((a, b) => dist2(a.p, c!.pos) - dist2(b.p, c!.pos))[0];
 	const screenGlow: V3 | null = scr && dist2(scr.p, c.pos) < 9 ? addv(scr.p, scalev(scr.dir, -0.1)) : null;
 	const L = f.lantern;
-	const dark = f.n('dark');
+		// in the video the lantern is out: only his phone (and, on the boards, its screen) lights anything
+	const vidDark = vid ? clamp01(1 - f.lantern.on) : 0;
+	const dark = Math.max(f.n('dark'), vidDark);
+			const vidScreen: V3 | null = vid && tIn >= V_LAND ? [c.pos[0] + 0.3, c.pos[1] + 0.02, c.pos[2] - 0.25] : null;
 	const match = f.n('match');
 	const pip = f.ctx.acts.get('PIP');
 	const matchP: V3 | null = match > 0.02 && pip ? gripWorld(pip.look, pip.pos, pip.pose, 1, pip.scale) : null;
@@ -189,7 +305,9 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 								moonK={1 - 0.72 * dark}
 								closet={closetK}
 				doorGlow={f.n('keyGlow')}
-				screen={screenGlow}
+												screen={vidScreen ?? (vid ? null : screenGlow)}
+				screenK={vidScreen ? 1.6 : 1}
+				dim={vidDark}
 			/>
 			<Cabin
 				t={t}
@@ -215,17 +333,18 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 			<HeroCtx.Provider value>
 				{f.acts.filter((a) => !(c!.pov && a.key === 'SAM')).map(drawKid)}
 				<Lantern p={L.p} on={L.on} light={false} sway={L.sway} />
-				{held.filter((h) => !(c!.pov && h.who === 'SAM')).map((h) => (h.torch ? <Torch key={h.who} p={h.p} dir={h.dir} quat={h.q} on={h.on} cone={coneK(h, c!.pos)} /> : <Phone key={h.who} p={h.p} dir={h.dir} quat={h.q} light={h.on} dead={h.dead} screen={0.7} cone={coneK(h, c!.pos)} />))}
+				{held.filter((h) => !(c!.pov && h.who === 'SAM') && !(vid && h.who === 'MILO')).map((h) => (h.torch ? <Torch key={h.who} p={h.p} dir={h.dir} quat={h.q} on={h.on} cone={coneK(h, c!.pos)} /> : <Phone key={h.who} p={h.p} dir={h.dir} quat={h.q} light={h.on} dead={h.dead} screen={0.7} cone={coneK(h, c!.pos)} />))}
 								{matchP ? <Match p={matchP} a={match} /> : null}
 				{/* Milo's phone where he went under: face up on the boards, still recording */}
-				{f.n('miloPhone') > 0.5 ? (
+				{f.n('miloPhone') > 0.5 && !vid ? (
 					<group position={[MILO_PHONE_AT[0], MILO_PHONE_AT[1], MILO_PHONE_AT[2]]} rotation={[0, 2.2 + 2.6 * (1 - Math.exp(-Math.max(0, t - MILO_DROP) / 0.7)), 0]}>
 						<group rotation={[-Math.PI / 2, 0, 0]}>
 							<Phone p={[0, 0, 0]} dir={[0, 0, 1]} quat={new THREE.Quaternion()} light={0} screen={0.95} />
 						</group>
 					</group>
 				) : null}
-				<FloorWater v={f.n('floorWater')} t={t} />
+								<FloorWater v={f.n('floorWater')} t={t} />
+								{vid ? <LensHand c={c} tIn={tIn} /> : null}
 			</HeroCtx.Provider>
 						{gh > 0.01 ? (
 				<group position={[GHOST[0], GHOST[1] - 0.5 * (1 - gh), GHOST[2]]} rotation={[-0.12, 0, 0.06]}>
@@ -258,7 +377,7 @@ export const TelScene: React.FC<{t: number}> = ({t}) => {
 				: null}
 			{seep > 0.05 ? <Ripples p={[SEEP_AT[0] + 0.1, 0.004, SEEP_AT[2] + 0.06]} t={t} n={2} R={0.14} a={clamp01(seep * 1.5) * 0.6} /> : null}
 			{!camIn ? <Rain cam={c.pos} rt={t} frozen={false} amt={0.9} minDist={0.6} /> : null}
-			<Lens k={c.pov ? 0.1 : 0.06} vig={0.34 + 0.2 * f.fear} sat={1.14} lift={0.05} exposure={1.1} contrast={0.32} vigColor="#0e1428" shadowTint="#1c3a8a" shadowK={0.045 * (1 - 0.5 * dark)} danger={f.n('danger') * 0.5} />
+			<Lens k={vid ? 0.12 : c.pov ? 0.07 : 0.03} ca={vid ? 0.07 : 0.015} vig={0.34 + 0.2 * f.fear} sat={1.14} lift={0.05} exposure={1.1} contrast={0.32} vigColor="#0e1428" shadowTint="#1c3a8a" shadowK={0.045 * (1 - 0.5 * dark)} danger={f.n('danger') * 0.5} />
 		</>
 	);
 };

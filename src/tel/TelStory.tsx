@@ -219,6 +219,39 @@ const KeyholeMask: React.FC<{t: number}> = ({t}) => {
 		</AbsoluteFill>
 	);
 };
+// ---------- the phone video (Part 4): glitch in, the splash (white water + drops on the lens), a short cut-off ----------
+const VideoFx: React.FC<{t: number}> = ({t}) => {
+	const s = T('#video');
+	const e = T('#video_splash e');
+	if (t < s || t > e) return null;
+	const splash = T('#video_splash') + 0.9;
+	const cut = T('#video_splash') + 3.0;
+	const flash = interpolate(t, [splash - 0.02, splash + 0.05, splash + 0.45], [0, 0.9, 0], clamp);
+		const tearIn = interpolate(t, [s, s + 0.06, s + 0.25], [0, 1, 0], clamp);
+	const stat = interpolate(t, [cut - 0.04, cut + 0.04], [0, 1], clamp);
+	const seed = Math.floor(t * 30) % 97;
+	const bars = (k: number) => (
+		<svg width="100%" height="100%" viewBox="0 0 960 540" preserveAspectRatio="none">
+			<filter id={`vstat${k}`}>
+				<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={seed} />
+				<feColorMatrix type="saturate" values="0" />
+			</filter>
+			<rect width="960" height="540" filter={`url(#vstat${k})`} opacity="0.7" />
+			{[0, 1, 2].map((i) => {
+				const y = ((seed * 37 + i * 181) % 540) | 0;
+				return <rect key={i} x="0" y={y} width="960" height={6 + ((seed + i * 7) % 18)} fill="#fff" opacity="0.16" />;
+			})}
+		</svg>
+	);
+	return (
+		<AbsoluteFill style={{pointerEvents: 'none'}}>
+			
+			{flash > 0.01 ? <AbsoluteFill style={{background: `rgba(225,238,248,${flash})`}} /> : null}
+			{tearIn > 0.01 ? <AbsoluteFill style={{opacity: tearIn * 0.28, mixBlendMode: 'screen'}}>{bars(1)}</AbsoluteFill> : null}
+			{stat > 0.01 ? <AbsoluteFill style={{opacity: stat, background: '#0a0a0c'}}>{bars(2)}</AbsoluteFill> : null}
+		</AbsoluteFill>
+	);
+};
 // ---------- the phone video (Part 4): REC frame ----------
 const PhoneVideo: React.FC<{t: number}> = ({t}) => {
 	const s = T('#video');
@@ -271,6 +304,8 @@ const sceneTime = (t: number) => {
 	return t;
 };
 const filterAt = (t: number) => {
+	// Milo's phone video: flatter, colder, a cheap little sensor
+	if (t >= T('#video') && t < T('#video_splash e')) return 'contrast(1.12) saturate(0.7) brightness(1.08)';
 	for (let i = 1; i <= 5; i++) {
 		const e = ev('choice' + i);
 		if (e && t >= e.s && t <= e.e) {
@@ -297,9 +332,10 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 			) : null}
 			<OpenFade t={t} />
 						<KeyholeMask t={t} />
+						<VideoFx t={t} />
 			<PhoneVideo t={t} />
-			<Heart t={t} />
-			<Timer t={t} />
+						{t >= T('#video') && t < T('#video_splash e') ? null : <Heart t={t} />}
+			{t >= T('#video') && t < T('#video_splash e') ? null : <Timer t={t} />}
 			<Title t={t} />
 			<PartCard t={t} />
 			<ChoiceCard t={t} />

@@ -58,6 +58,16 @@ const H_T: V3 = [-0.4, 0, -0.2];
 const H_S: V3 = [0.02, 0, -0.52];
 const H_J: V3 = [-1.4, 0, -0.66]; // at Ben's left shoulder
 const P_BACK: V3 = [-0.72, 0, 0.52];
+// after the whisper Pip steps back to arm's length in front of Milo (so his phone can film her face)
+const toPip = ((): V3 => {
+	const d = [P_WHISPER[0] - R_M[0], P_WHISPER[2] - R_M[2]];
+	const l = Math.hypot(d[0], d[1]);
+	return [d[0] / l, 0, d[1] / l];
+})();
+const P_STEP: V3 = [R_M[0] + toPip[0] * 0.66, 0, R_M[2] + toPip[2] * 0.66];
+const M_FLOOR: V3 = [R_M[0] + toPip[0] * 0.3, 0, R_M[2] + toPip[2] * 0.3];
+// where their hands meet: a little nearer Pip (short arms), on Milo's left / Pip's right (his left = (fz, -fx))
+const HANDS_AT: V3 = [R_M[0] + toPip[0] * 0.38 + toPip[2] * 0.12, 0.8, R_M[2] + toPip[2] * 0.38 - toPip[0] * 0.12];
 
 export const P4: PartData = {
 	keys: {
@@ -183,12 +193,15 @@ export const P4: PartData = {
 			{t: tShut + 7.0, face: LAN_MID, dur: 0.6},
 			{t: T('T19'), look: 'TESSA', emo: 'worried'},
 			// Pip whispers to him... then holds his hand. He films her (his phone light on her face)
-			{t: W('T19', 'start') + 2.5, look: 'PIP', R: {k: 'phone', at: 'PIP'}, emo: 'worried'},
+			{t: W('T19', 'start') + 1.9, look: 'PIP.ear', emo: 'worried'},
+						{t: tOut - 0.75, look: 'PIP', R: 'phone', dur: 0.45}, // filming her, the phone up at his chest
+									{t: tOut - 0.7, face: 'PIP', look: 'PIP', dur: 0.7},
 			{t: tOut + 0.1, emo: 'scared', look: 'PIP'},
-			{t: W('M14', 'hand') - 0.3, look: 'PIP.hand', emo: 'shock'},
+						{t: W('M14', 'why') - 0.3, L: {k: 'grab', at: HANDS_AT}, dur: 0.35},
+			{t: W('M14', 'hand') - 0.3, look: HANDS_AT, emo: 'shock'},
 			// the floor goes to water under him: he looks down... and goes under
-			{t: W('M14', 'cold') + 0.2, R: {k: 'phone', at: [R_M[0] - 0.1, 0, R_M[2] + 0.35]}, look: [R_M[0], 0, R_M[2] + 0.3], emo: 'terror', dur: 0.4},
-			{t: tScream - 0.05, y: -1.6, dur: 0.6, L: 'raise', emo: 'terror'},
+									{t: W('M14', 'cold') + 0.2, look: M_FLOOR, emo: 'terror', dur: 0.4},
+						{t: tScream - 0.05, y: -1.6, dur: 0.6, L: 'raise', emo: 'terror'},
 			{t: tScream + 0.4, R: 'rest', dur: 0.15},
 			{t: tScream + 0.62, hide: true},
 		],
@@ -223,11 +236,13 @@ export const P4: PartData = {
 			{t: tShut + 7.6, face: LAN_MID, dur: 0.6},
 			// "Pip, you start." "Yay!" she goes to Milo, whispers, takes his hand
 			{t: T('P14'), emo: 'grin', look: 'TESSA'},
-			{t: W('T19', 'start') + 1.9, pos: P_WHISPER, dur: 0.6, look: 'MILO.ear'},
-			{t: W('T19', 'start') + 2.7, face: 'MILO', lean: 0.45, L: {k: 'cup', at: 'MILO.ear'}, look: 'MILO.ear', emo: 'creepy', dur: 0.4},
-			{t: tOut - 0.3, lean: 0, L: 'rest', look: 'MILO', emo: 'smile', dur: 0.4},
-			{t: W('M14', 'why') - 0.4, R: {k: 'grab', at: 'MILO.handL'}, look: 'MILO', emo: 'creepy', dur: 0.4},
-			{t: tScream + 0.3, R: 'rest', look: [R_M[0], 0, R_M[2]], emo: 'sly'},
+			{t: W('T19', 'start') + 1.35, pos: P_WHISPER, dur: 0.6, look: 'MILO.ear'},
+			{t: W('T19', 'start') + 2.0, face: 'MILO', lean: 0.45, L: {k: 'cup', at: 'MILO.ear'}, look: 'MILO.ear', emo: 'creepy', dur: 0.4},
+									{t: tOut - 0.9, lean: 0, L: 'rest', look: 'MILO', emo: 'smile', dur: 0.4},
+			{t: tOut - 0.8, pos: P_STEP, back: true, dur: 0.7, look: 'MILO'},
+						{t: tOut + 0.5, face: 'MILO', look: 'MILO.hand', emo: 'creepy', dur: 0.5}, // staring into his phone
+			{t: W('M14', 'why') - 0.4, R: {k: 'grab', at: HANDS_AT}, look: 'MILO.hand', emo: 'creepy', dur: 0.4},
+						{t: tScream + 0.3, R: 'rest', look: MILO_PHONE, emo: 'sly'},
 			// when the light comes back she is holding the lantern
 			jump(tBack - 0.15, [LAN_MID[0] - 0.25, 0, LAN_MID[2] + 0.25], {face: 'TESSA', look: 'TESSA', R: 'lantern', L: 'rest', emo: 'calm', lean: 0}),
 			{t: T('S24'), look: CLOSET, emo: 'smile'},

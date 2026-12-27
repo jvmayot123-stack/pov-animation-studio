@@ -16,21 +16,31 @@ const rng = (seed: number) => {
 	};
 };
 const texCache = new Map<string, THREE.CanvasTexture>();
-export const paint = (key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => number) => void, rep: [number, number] = [1, 1]) => {
-	const k = `${key}|${rep[0]}|${rep[1]}`;
+const baseCache = new Map<string, THREE.CanvasTexture>();
+// ss > 1 paints the same picture on a bigger canvas (HD: the drawing code works in w x h units, scaled up), and
+// every repeat of one key shares one canvas and one GPU texture (clones share the image).
+export const paint = (key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => number) => void, rep: [number, number] = [1, 1], ss = 1) => {
+	const k = `${key}|${rep[0]}|${rep[1]}|${ss}`;
 	const hit = texCache.get(k);
 	if (hit) return hit;
-	const cv = document.createElement('canvas');
-	cv.width = w;
-	cv.height = h;
-	const c = cv.getContext('2d')!;
-	draw(c, rng(key.split('').reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7)));
-	const t = new THREE.CanvasTexture(cv);
-	t.colorSpace = THREE.SRGBColorSpace;
-	t.wrapS = THREE.RepeatWrapping;
-	t.wrapT = THREE.RepeatWrapping;
+	const bk = `${key}|${ss}`;
+	let base = baseCache.get(bk);
+	if (!base) {
+		const cv = document.createElement('canvas');
+		cv.width = Math.round(w * ss);
+		cv.height = Math.round(h * ss);
+		const c = cv.getContext('2d')!;
+		if (ss !== 1) c.scale(ss, ss);
+		draw(c, rng(key.split('').reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7)));
+		base = new THREE.CanvasTexture(cv);
+		base.colorSpace = THREE.SRGBColorSpace;
+		base.wrapS = THREE.RepeatWrapping;
+		base.wrapT = THREE.RepeatWrapping;
+		base.anisotropy = ss > 1 ? 16 : 8;
+		baseCache.set(bk, base);
+	}
+	const t = base.clone() as THREE.CanvasTexture;
 	t.repeat.set(rep[0], rep[1]);
-	t.anisotropy = 8;
 	texCache.set(k, t);
 	return t;
 };

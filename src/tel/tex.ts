@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import {paint} from '../sign/paint';
+import {paint as paint1} from '../sign/paint';
+
+// HD: every cabin texture is painted 2-4x bigger than its drawing units (crisp at 4K and in close-ups)
+const HD: Record<string, number> = {"telPlanks": 4, "telLogV": 4, "telLogEnd": 4, "telStone": 3, "telRug": 2, "telPhoto1974": 2, "telRules3": 2, "telScratch": 2, "telTiles": 4, "telGlass": 2, "telSky2": 2};
+const paint = (key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => number) => void, rep: [number, number] = [1, 1]) => paint1(key, w, h, draw, rep, HD[key] ?? 2);
 
 // Painted textures for Uncle Ray's lake cabin (deterministic, made once per tab, never changed later).
 const shadeHex = (hex: string, k: number, r: () => number, j = 0.06) => {
