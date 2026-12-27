@@ -10,7 +10,7 @@ export const BEN: KidLook = {skin: '#c98d62', hair: '#17171c', hairStyle: 'cap',
 export const PIP: KidLook = {skin: '#f4d6c2', hair: '#2a1e16', hairStyle: 'bob', blush: true, top: '#f2c11d', raincoat: true, hoodUp: true, drips: true, pants: '#3a3a44', shoes: '#f2c11d', soles: '#c99a14'};
 // what the window shows for one lightning flash
 export const PIP_DROWNED: KidLook = {...PIP, skin: '#9fb2b6', hair: '#141418', top: '#b39b3c', shoes: '#b39b3c', blush: false, drowned: true};
-export const RAY: KidLook = {skin: '#d9a27a', hair: '#3a2618', hairStyle: 'short', top: '#8a3a2e', buttons: '#f2e8d8', collar: '#2a2a30', pants: '#3a4a6a', shoes: '#4a3424', soles: '#2a1e16', adult: true};
+export const RAY: KidLook = {skin: '#d9a27a', hair: '#77706a', brows: '#4e4944', wrinkles: true, hairStyle: 'short', top: '#8a3a2e', buttons: '#f2e8d8', collar: '#2a2a30', pants: '#3a4a6a', shoes: '#4a3424', soles: '#2a1e16', adult: true};
 export const MOM: KidLook = {skin: '#f2c9a6', hair: '#6b4226', hairStyle: 'long', top: '#5fb6e8', buttons: '#f6efe0', collar: '#f6efe0', pants: '#24345e', shoes: '#2a2a30', adult: true};
 // body scale: Pip is small (7), Tessa is the oldest (14)
 export const SCALE: Record<string, number> = {SAM: 1, TESSA: 1.07, MILO: 1, JADA: 0.98, BEN: 0.97, PIP: 0.8, RAY: 1, MOM: 1};
