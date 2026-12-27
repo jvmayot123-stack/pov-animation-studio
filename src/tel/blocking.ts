@@ -10,12 +10,13 @@ import {P1} from './b1';
 import {P2} from './b2';
 import {P3} from './b3';
 import {P4} from './b4';
+import {P5} from './b5';
 
 // =====================================================================
 // The whole film's blocking: every part's keys merged per character, compiled once (module level,
 // identical in every render tab), then evaluated as a pure function of t.
 // =====================================================================
-const PARTS: PartData[] = [P1, P2, P3, P4];
+const PARTS: PartData[] = [P1, P2, P3, P4, P5];
 const LOOKS: Record<string, KidLook> = {SAM, TESSA, MILO, JADA, BEN, PIP, PIPD: PIP_DROWNED, RAY, MOM};
 const merged = new Map<string, Key[]>();
 for (const p of PARTS) for (const [k, ks] of Object.entries(p.keys)) merged.set(k, [...(merged.get(k) ?? []), ...ks]);
@@ -69,7 +70,9 @@ const lanternAt = (t: number, ctx: Ctx): LanternS => {
 	let push: V3 = [0, 0, 0];
 	if (holder) {
 		const a = ctx.acts.get(holder);
-		if (a) {
+		// a hidden holder takes her lantern with her (it never hangs in the air on its own)
+		if (a && a.hide) p = [0, -20, 0];
+		else if (a) {
 			p = gripWorld(a.look, a.pos, a.pose, side, a.scale);
 			// a hanging lantern swings a little with the walk
 						sway = 0.12 * Math.sin((a.pose.walkPh ?? 0) * 1) * Math.min(1, (a.pose.stride ?? 0) * 1.5) + 0.03 * Math.sin(t * 1.3);

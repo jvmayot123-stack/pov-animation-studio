@@ -21,10 +21,11 @@ import {SHOTS1} from './shots1';
 import {SHOTS2} from './shots2';
 import {SHOTS3} from './shots3';
 import {SHOTS4} from './shots4';
+import {SHOTS5} from './shots5';
 import {TruckSet} from './truck';
 import {MILO_PHONE_AT, MILO_RING, SEEP_AT} from './b4';
 
-setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4]);
+setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4, ...SHOTS5]);
 
 // =====================================================================
 // One frame of the film: the set, the cast, props in their hands, the light, the lens.
@@ -78,7 +79,7 @@ const heldLights = (f: Frame): Held[] => {
 			lens = addv(p, [fl.x, fl.y, fl.z]);
 		}
 		const tg = spec.at ? resolveTgt(f.ctx, spec.at, lens) : addv(lens, scalev(dir, 3));
-		out.push({who: key, p, q, lens, dir, on: f.n('phone.' + key), torch, dead: key === 'BEN' && f.n('benLive') < 0.5, aimD: spec.at ? Math.hypot(tg[0] - lens[0], tg[1] - lens[1], tg[2] - lens[2]) : 3});
+		out.push({who: key, p, q, lens, dir, on: f.n('phone.' + key), torch, dead: (key === 'BEN' && f.n('benLive') < 0.5) || f.n('dead.' + key) > 0.5, aimD: spec.at ? Math.hypot(tg[0] - lens[0], tg[1] - lens[1], tg[2] - lens[2]) : 3});
 	}
 	return out;
 };
@@ -319,7 +320,7 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 								moonK={1 - 0.72 * dark}
 								closet={closetK}
 				doorGlow={f.n('keyGlow')}
-												screen={vidScreen ?? (vid ? null : screenGlow)}
+												screen={vidScreen ?? (vid || f.n('scrDim') > 0.5 ? null : screenGlow)}
 				screenK={vidScreen ? 1.6 : 1}
 				dim={vidDark}
 			/>
@@ -330,6 +331,8 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 				ember={1 - 0.6 * dark}
 				doors={{front: f.n('door.front'), back: f.n('door.back'), closet: f.n('door.closet'), bath: f.n('door.bath', 1.25), bed1: f.n('door.bed1'), bed2: f.n('door.bed2')}}
 				frontShake={f.n('frontShake')}
+				photoFall={[0, 1, 2, 3, 4, 5].map((i) => f.n('photo' + i))}
+				photoTilt={[0, 1, 2, 3, 4, 5].map((i) => f.n('tilt' + i))}
 				westOpen={f.n('westOpen')}
 				winHand={f.n('winHand')}
 				prints={f.n('prints')}
@@ -391,7 +394,7 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 				: null}
 			{seep > 0.05 ? <Ripples p={[SEEP_AT[0] + 0.1, 0.004, SEEP_AT[2] + 0.06]} t={t} n={2} R={0.14} a={clamp01(seep * 1.5) * 0.6} /> : null}
 			{!camIn ? <Rain cam={c.pos} rt={t} frozen={false} amt={0.9} minDist={0.6} /> : null}
-			<Lens k={vid ? 0.12 : c.pov ? 0.07 : 0.03} ca={vid ? 0.07 : 0.015} vig={0.34 + 0.2 * f.fear} sat={1.14} lift={0.05} exposure={1.1} contrast={0.32} vigColor="#0e1428" shadowTint="#1c3a8a" shadowK={0.045 * (1 - 0.5 * dark)} danger={f.n('danger') * 0.5} />
+			<Lens k={vid ? 0.12 : c.pov ? 0.07 : 0.03} ca={vid ? 0.07 : 0.015} vig={0.34 + 0.2 * f.fear} sat={1.14} lift={0.05} exposure={1.1 * (1 - 0.85 * f.n('black') * (1 - f.flash))} contrast={0.32} vigColor="#0e1428" shadowTint="#1c3a8a" shadowK={0.045 * (1 - 0.5 * dark)} danger={f.n('danger') * 0.5} />
 		</>
 	);
 };

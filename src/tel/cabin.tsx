@@ -521,7 +521,7 @@ const Kitchen: React.FC = () => {
 		</group>
 	);
 };
-const PhotoWall: React.FC<{fall?: number[]}> = ({fall = []}) => {
+const PhotoWall: React.FC<{fall?: number[]; tilt?: number[]}> = ({fall = [], tilt = []}) => {
 	const z = CAB.Z1 - 0.11;
 	const items: {x: number; y: number; w: number; h: number; tex: THREE.Texture; key: string; col: string}[] = [
 		{x: 0.55, y: 1.66, w: 0.38, h: 0.47, tex: TT.photo1974(), key: 'p74', col: '#3a2416'},
@@ -535,11 +535,19 @@ const PhotoWall: React.FC<{fall?: number[]}> = ({fall = []}) => {
 		<group>
 			{items.map((it, i) => {
 				const f = clamp01(fall[i] ?? 0);
-				// a crash: the frame tips forward off its nail and drops to the floor
-				const drop = f * f * (it.y - 0.05);
-				const tip = f * (1.2 + 0.4 * hash(i));
+				const tl = clamp01(tilt[i] ?? 0);
+				// a crash: the frame jumps off its nail, drops down the wall and lands on its bottom edge, leaning back
+				// against the logs (it stays against the wall, out of the way behind the couch)
+				const lean = 0.22;
+				const yF = ((it.h + 0.05) / 2) * Math.cos(lean) + 0.012;
+				const u = f * f;
+				const bounce = f > 0.92 ? Math.sin(((f - 0.92) / 0.08) * Math.PI) * 0.02 : 0;
+				const y = it.y + (yF - it.y) * u + bounce;
+				const zz = z - 0.09 * Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.5);
+				// knocked on its nail: it hangs crooked and swings a little (tl: how hard it was knocked)
+				const crook = (hash(i * 5) - 0.5) * 0.06 + (hash(i * 11) > 0.5 ? 1 : -1) * tl * 0.32 + f * 0.25 * (hash(i * 7) - 0.5);
 				return (
-					<group key={it.key} position={[it.x + f * 0.08 * (hash(i * 3) - 0.5), it.y - drop, z - f * 0.25]} rotation={[-tip, 0, (hash(i * 5) - 0.5) * 0.06 + f * 0.4 * (hash(i * 7) - 0.5)]}>
+					<group key={it.key} position={[it.x + f * 0.05 * (hash(i * 3) - 0.5), y, zz]} rotation={[lean * f, 0, crook]}>
 						<Part g={G.box(it.w + 0.05, it.h + 0.05, 0.025)} c={it.col} p={[0, 0, 0]} ink={0.004} />
 						<mesh position={[0, 0, -0.0135]} rotation={[0, Math.PI, 0]} geometry={G.plane(it.w, it.h)} material={pmat('telPh' + it.key, it.tex)} />
 					</group>
@@ -916,6 +924,7 @@ export type CabinProps = {
 	doors?: {front?: number; back?: number; closet?: number; bath?: number; bed1?: number; bed2?: number};
 	frontShake?: number;
 	photoFall?: number[];
+	photoTilt?: number[];
 	handprint?: number;
 	winHand?: number; // the small wet handprint on the west window (Part 2)
 	westOpen?: number; // the west window blown open (radians)
@@ -930,7 +939,7 @@ export type CabinProps = {
 	exterior?: boolean;
 	winGlow?: number; // lantern light in the windows seen from outside
 };
-export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, printsOut = 0, tubWater = 0, tubBubble = 0, closetHand = 0, closetShake = 0, closetCut = false, exterior = true, winGlow = 1}) => {
+export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, photoTilt, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, printsOut = 0, tubWater = 0, tubBubble = 0, closetHand = 0, closetShake = 0, closetCut = false, exterior = true, winGlow = 1}) => {
 	const H = CAB.H;
 	const {X0, X1, Z0, Z1} = CAB;
 	const holesN: Hole[] = [
@@ -977,7 +986,7 @@ export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1,
 			{/* rooms and furniture */}
 			<Fireplace t={t} ember={ember} />
 			<Kitchen />
-			<PhotoWall fall={photoFall} />
+			<PhotoWall fall={photoFall} tilt={photoTilt} />
 			<CoatHooks />
 			<Couch p={CAB.couch} rotY={Math.PI} handprint={handprint} />
 			{winHand > 0.01 ? (
