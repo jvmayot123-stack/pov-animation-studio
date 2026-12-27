@@ -1,8 +1,9 @@
 import type React from 'react';
 import type {KidLook, KidPose} from './Kid';
+import {headCenter} from './Kid';
 import type {V3} from './kit';
 
-export type Actor = {key: string; look: KidLook; pose: KidPose; pos: V3; scale?: number};
+export type Actor = {key: string; look: KidLook; pose: KidPose; pos: V3; scale?: number; rot?: V3};
 export type Frame = {
 	t: number;
 	actors: Actor[];
@@ -14,6 +15,8 @@ export type Frame = {
 	grey: number;
 	rainT: number;
 	frozen: boolean;
+	danger?: number;
+	leo: {pos: V3; yaw: number; eyeH: number};
 };
 export type Shot = {
 	t: number;
@@ -37,3 +40,4 @@ export type Shot = {
 	world?: boolean;
 	lids?: boolean;
 };
+export const headOf = (a: Actor): V3 => headCenter(a.look, a.pos, a.pose, a.scale ?? 1);

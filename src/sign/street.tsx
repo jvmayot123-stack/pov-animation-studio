@@ -682,7 +682,7 @@ export const Puffs: React.FC<{p: V3; t: number; dir: V3; on: number}> = ({p, t, 
 		<group>
 			{[0, 1, 2].map((i) => {
 				const ph = ((t * 0.9 + i / 3) % 1 + 1) % 1;
-				const r = 0.03 + ph * 0.09;
+				const r = 0.02 + ph * 0.055;
 				return <mesh key={i} position={[p[0] + dir[0] * ph * 0.35, p[1] + dir[1] * ph * 0.35 + ph * 0.05, p[2] + dir[2] * ph * 0.35]} geometry={G.sphere(1, 10)} scale={r} material={mat('#f0f4f8', {flat: true, opacity: 0.45 * on * (1 - ph)})} />;
 			})}
 		</group>

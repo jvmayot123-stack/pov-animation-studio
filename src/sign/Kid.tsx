@@ -70,6 +70,7 @@ export type KidPose = {
 	tears?: number;
 	tearT?: number;
 	shiver?: number;
+	dip?: number; // on all fours: chest lower so straight arms reach the ground
 };
 export const HeroCtx = createContext(false);
 export const NoCastCtx = createContext(false);
@@ -140,7 +141,7 @@ export const rigOf = (look: KidLook, p: KidPose): Rig => {
 	hipY = lerp(hipY, D.thigh + 0.07, Math.max(kn, 0));
 	hipY = lerp(hipY, D.thigh + 0.075, fo);
 	const L = (p.lean ?? 0) + cr * 0.35;
-	return {D, hipY, L: lerp(L, 1.32, fo), legs};
+	return {D, hipY, L: lerp(L, 1.32, fo) + (p.dip ?? 0) * fo, legs};
 };
 // world position of a point given in torso space (origin = hip pivot)
 const torsoToWorld = (pos: V3, p: KidPose, r: Rig, scale: number, q: V3): V3 => {

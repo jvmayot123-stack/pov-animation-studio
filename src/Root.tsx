@@ -2,10 +2,15 @@ import React from 'react';
 import {Composition} from 'remotion';
 import {LookDev} from './sign/LookDev';
 import {CastCard} from './sign/CastCard';
+import {SignStory4} from './sign/Story4';
+import {Probe4} from './sign/Probe4';
+import {plan as plan4} from './sign/plan4';
 
 export const Root: React.FC = () => (
 	<>
 		<Composition id="LookDev" component={LookDev} durationInFrames={6} fps={30} width={1080} height={1920} />
+		<Composition id="Sign4" component={SignStory4} durationInFrames={plan4.frames} fps={30} width={1080} height={1920} />
+		<Composition id="Probe4" component={Probe4} durationInFrames={60} fps={30} width={1080} height={1920} />
 		<Composition id="CastCard" component={CastCard} durationInFrames={1} fps={30} width={1920} height={1080} />
 	</>
 );
