@@ -213,6 +213,7 @@ const cameraAt = (f: Frame): (Cam & {idx: number; pov: boolean; shake: number}) 
 		// no longer twitch the whole frame, while cuts stay sharp (pure function of t)
 		const W = [1, 2, 3, 2, 1];
 		const acc: V3 = [0, 0, 0];
+		const accP: V3 = [0, 0, 0];
 		let ws = 0;
 		for (let j = -2; j <= 2; j++) {
 			const tt = t + j / 30;
@@ -223,9 +224,13 @@ const cameraAt = (f: Frame): (Cam & {idx: number; pov: boolean; shake: number}) 
 			acc[0] += cc.tgt[0] * w;
 			acc[1] += cc.tgt[1] * w;
 			acc[2] += cc.tgt[2] * w;
+			accP[0] += cc.pos[0] * w;
+			accP[1] += cc.pos[1] * w;
+			accP[2] += cc.pos[2] * w;
 			ws += w;
 		}
-		if (ws > 0) c = {...c, tgt: [acc[0] / ws, acc[1] / ws, acc[2] / ws]};
+		// the position too: a camera that follows a walking head no longer copies every step bounce
+		if (ws > 0) c = {...c, tgt: [acc[0] / ws, acc[1] / ws, acc[2] / ws], pos: [accP[0] / ws, accP[1] / ws, accP[2] / ws]};
 	}
 	// a living, hand-held camera (calmer once the world has stopped)
 	const hh = (s.k === 'pov' ? 0.6 : 1) * (f.frozen ? 0.6 : 1);
@@ -315,11 +320,11 @@ export const SignScene4: React.FC<{t: number}> = ({t}) => {
 		const d = t - at;
 		if (d > 0 && d < dur) {
 			const e = (1 - d / dur) ** 1.5;
-			sh += Math.sin(d * 63) * amp * e;
-			shy += Math.sin(d * 51 + 1.3) * amp * 0.6 * e;
+			sh += Math.sin(d * 31) * amp * e;
+			shy += Math.sin(d * 25 + 1.3) * amp * 0.6 * e;
 		}
 	}
-	if (c.shake) sh += (Math.sin(t * 37) * 0.6 + Math.sin(t * 61) * 0.4) * 0.012 * c.shake;
+	if (c.shake) sh += (Math.sin(t * 19) * 0.6 + Math.sin(t * 29) * 0.4) * 0.012 * c.shake;
 	pos.x += sh;
 	tgt.x += sh * 1.5;
 	pos.y += shy;
