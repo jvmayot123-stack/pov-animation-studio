@@ -382,7 +382,7 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, 
 			<group>
 				<Part g={crescent(w, s1, s2, R, yy, R * 0.008)} c="#7a1f27" ink={false} shadow={false} />
 				<Part g={crescent(w * 0.92, s1 * 0.96 + R * 0.008, s2 - R * 0.018, R, yy, R * 0.012)} c="#2e0a0e" ink={false} shadow={false} />
-				<Part g={crescent(w * 0.88, s1 + R * 0.012, s1 + R * (0.09 + 0.03 * op), R, yy, R * 0.016)} c="#ffffff" ink={false} shadow={false} />
+				<Part g={crescent(w * 0.78, s1 + R * 0.014, s1 + R * (0.048 + 0.02 * op), R, yy, R * 0.016)} c="#f6f3ea" ink={false} shadow={false} />
 				{op > 0.35 ? <Part g={crescent(w * 0.5, s2 - R * (0.04 + 0.08 * op), s2 - R * 0.025, R, yy, R * 0.016)} c="#e0707e" ink={false} shadow={false} /> : null}
 			</group>
 		);
@@ -395,8 +395,8 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, 
 	return (
 		<group position={[0, y - h * 0.15, z - R * 0.045]} rotation={[0.3, 0, 0]}>
 			<Part g={G.sphere(1, 16)} c={dark} s={[w, Math.max(R * 0.03, h), R * 0.07]} ink={R * 0.02} shadow={false} />
-			{open > 0.4 ? <Part g={G.sphere(1, 12)} c="#fbf8f0" ink={false} s={[w * 0.72, h * 0.2, R * 0.03]} p={[0, h * 0.74, R * 0.045]} shadow={false} /> : null}
-			<Part g={G.sphere(1, 12)} c="#d9606c" ink={false} s={[w * 0.62, h * 0.38, R * 0.035]} p={[0, -h * 0.5, R * 0.04]} shadow={false} />
+			{open > 0.5 ? <Part g={G.sphere(1, 12)} c="#f6f3ea" ink={false} s={[w * 0.5, h * 0.12, R * 0.02]} p={[0, h * 0.8, R * 0.04]} shadow={false} /> : null}
+			<Part g={G.sphere(1, 12)} c="#d9606c" ink={false} s={[w * 0.55, h * 0.3, R * 0.03]} p={[0, -h * 0.55, R * 0.04]} shadow={false} />
 		</group>
 	);
 };

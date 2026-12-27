@@ -25,7 +25,7 @@ const SHOTS: Shot4[] = [
 	// "...DON'T open them." (she's looking right at you)
 	{t: W('L4-01', 'don') - 0.1, k: 'pov', to: 'STILL', fov: 36, fov2: 29, dur: 1.4},
 	// Mia: "there's three hundred kids out here!"
-	{t: T('M4-01') - 0.1, k: 'cu', who: 'MIA', side: -0.5, d: 1.0, dy: 0.03, fov: 40},
+	{t: T('M4-01') - 0.1, k: 'cu', who: 'MIA', side: 0.9, d: 1.0, dy: 0.03, fov: 40},
 	{t: W('M4-01', 'three') - 0.1, k: 'cam', pos: [3.0, 4.6, 0.7], tgt: [-0.4, 0.5, -5.0], pos2: [2.4, 4.9, 0.25], dur: 2.0, fov: 50, keep: true},
 	{t: W('M4-01', 'we') - 0.1, k: 'cam', pos: [1.3, 1.35, -1.75], tgt: [0.5, 1.12, -4.55], fov: 44, keep: true},
 	// "Then we save who we can. Hold hands. Now."
