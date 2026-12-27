@@ -9,7 +9,7 @@ export const SHOTS2: Shot[] = [
 	// PART 2 card over the circle
 	{t: T('#part2'), k: 'cam', pos: [-0.2, 1.95, -2.2], tgt: [-0.2, 0.4, 0.25], fov: 52},
 	{t: T('S07') - 0.15, k: 'look', pos: [0.08, 1.0, 1.16], to: 'SAM', fov: 40}, // he tells Tessa: from her side, clear of her head
-	{t: T('T06') - 0.15, k: 'look', pos: [1.2, 1.02, 0.5], to: 'TESSA', fov: 42}, // she snaps at Sam: from his side
+	{t: T('T06') - 0.15, k: 'look', pos: [1.0, 1.6, -0.65], to: 'TESSA', fov: 44}, // she snaps at Sam and gets up: in front of her, above Sam's head
 	// everybody swaps places: the master from the lake window
 	{t: T('T06e') - 0.3, k: 'cam', pos: [-0.2, 2.0, -2.25], tgt: [-0.2, 0.4, 0.2], fov: 54},
 	// the new line, ear to ear
@@ -25,8 +25,8 @@ export const SHOTS2: Shot[] = [
 	{t: T('J05') - 0.15, k: 'cu', who: 'JADA', side: 0.2, fov: 40, push: 0.08},
 	// the closet door creaks open on its own
 	{t: T('#closet_swing'), k: 'cam', pos: [1.4, 1.35, -0.6], tgt: [2.15, 1.0, 2.5], fov: 44, push: 0.1},
-	{t: T('#closet_swing') + 1.35, k: 'cam', pos: [1.85, 1.5, 2.0], tgt: [-0.3, 0.75, 0.0], fov: 52},
-	{t: T('#sweep') + 0.3, k: 'look', pos: [0.3, 1.35, -0.75], to: 'JADA', fov: 46},
+	{t: T('#closet_swing') + 1.35, k: 'look', pos: [1.0, 1.75, 0.2], to: 'JADA', fov: 50}, // "Guys... look at the closet door": high, over Milo's head, so he never covers her
+	{t: T('#sweep') + 0.3, k: 'look', pos: [2.3, 1.7, -1.8], to: 'JADA', fov: 46}, // from the kitchen: she comes round the circle towards us, then on to the closet; nobody between
 	// the rules, scratched into the inside of the door
 	{t: T('J07') - 0.2, k: 'cam', pos: [1.45, 1.4, 2.38], tgt: [DOOR_C[0], 1.62, DOOR_C[2]], tgt2: [DOOR_C[0], 1.2, DOOR_C[2]], fov: 40, dur: 4.6},
 	{t: W('J07', 'never', 1) - 1.6, k: 'cu', who: 'JADA', side: 0.25, d: 1.0, fov: 38},
@@ -47,7 +47,7 @@ export const SHOTS2: Shot[] = [
 	{t: T('#turn') - 0.1, k: 'cam', pos: [1.6, 1.5, -0.95], tgt: [-0.35, 1.0, 0.45], fov: 48, push: 0.08},
 	{t: T('S10') + 0.6, k: 'cu', who: 'SAM', side: 0.15, d: 1.1, fov: 38, push: 0.12},
 	{t: T('M09') - 0.15, k: 'cu', who: 'MILO', side: 0.3, fov: 40},
-	{t: T('S11') - 0.25, k: 'cu', who: 'SAM', side: -0.2, d: 1.2, fov: 42},
+	{t: T('S11') - 0.25, k: 'cu', who: 'SAM', side: 0.45, d: 1.2, fov: 42},
 	{t: T('T11') - 0.15, k: 'cu', who: 'TESSA', side: 0.3, fov: 40},
 	{t: T('J08') - 0.15, k: 'cu', who: 'JADA', side: -0.25, fov: 40},
 	// Tessa creeps to the door

@@ -15,8 +15,9 @@ export const SHOTS3: Shot[] = [
 	// PART 3 card: the front door, Tessa by it, the others frozen
 	{t: T('#part3'), k: 'cam', pos: [0.95, 1.6, -0.9], tgt: [-1.0, 1.05, 1.9], fov: 50},
 	// "Don't open it. Please." Sam comes to her (seen from by the door)
-	{t: T('S14') - 0.35, k: 'look', pos: [-2.15, 1.5, 2.2], to: 'SAM', fov: 48},
-	{t: W('S14', 'knows') - 0.25, k: 'cam', pos: [-0.45, 1.5, 0.95], tgt: [-1.62, 1.1, 1.5], fov: 50, push: 0.08},
+	{t: T('S14') - 0.35, k: 'look', pos: [0.7, 1.5, 1.4], to: 'SAM', fov: 44}, // he begs from where he stands, then hurries off to her: from above the couch, clear of Ben and Milo
+	{t: W('S14', 'whispered') - 0.35, k: 'look', pos: [-2.2, 1.6, 1.0], to: 'SAM', fov: 46}, // he hurries towards us, round Milo
+	{t: W('S14', 'knows') - 0.25, k: 'look', pos: [-0.5, 1.5, 1.5], to: 'SAM', fov: 48}, // at Tessa's side: his face as he begs
 	// his own voice outside: she goes to the door
 	{t: T('S15') - 0.1, k: 'cam', pos: [1.2, 1.5, 2.1], pos2: [0.72, 1.4, 2.12], tgt: [-0.85, 1.05, 2.25], tgt2: [-0.72, 1.0, 2.47], fov: 46, fov2: 40}, // eases in on her hand at the knob
 	

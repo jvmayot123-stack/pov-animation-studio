@@ -62,8 +62,9 @@ export const P2: PartData = {
 			{t: T('S07'), look: 'SAM', emo: 'smile'},
 			{t: W('S07', 'tessa'), look: 'TESSA'},
 			{t: W('S07', 'last'), look: 'SAM', emo: 'sly'},
-			{t: tRe + 0.05, pos: S(2), look: 'TESSA', emo: 'smile'},
-			{t: tRe + 1.0, face: C, post: 'sit', dur: 0.85},
+			{t: tRe + 0.45, pos: S(2), look: null, emo: 'smile'}, // into Tessa's seat once she is past, eyes on her way
+			{t: tRe + 1.35, face: C, post: 'sit', dur: 0.85},
+			{t: tRe + 1.9, look: 'TESSA'},
 			...listen(wM[0], wM[1]),
 			// "Sam is next." (she changes it, smiling)
 			...whisper('BEN', wP[0], wP[1], 'creepy'),
@@ -95,7 +96,7 @@ export const P2: PartData = {
 			{t: T('T06'), look: 'TESSA', emo: 'calm'},
 			{t: tRe + 0.2, post: 'stand', dur: 0.6, L: 'rest', R: 'rest'},
 			{t: tRe + 0.9, pos: S(0), look: 'BEN'},
-			{t: tRe + 1.6, face: C, post: 'sit', dur: 0.85, look: 'TESSA'},
+			{t: tRe + 2.0, face: C, post: 'sit', dur: 0.85, look: 'TESSA'}, // after Ben has gone past in front of him
 			{t: T('T07'), look: 'TESSA', emo: 'worried'},
 			{t: T('P09'), look: 'PIP', emo: 'worried'},
 			...listen(wB[0], wB[1]),
@@ -134,9 +135,11 @@ export const P2: PartData = {
 			{t: T('S07'), look: 'SAM', emo: 'bored', L: 'cross', R: {k: 'phone', at: [-0.2, 0.0, -0.4]}},
 			// "Fine. New line." she takes the lead, gets up first
 			{t: T('T06'), look: 'SAM', emo: 'angry'},
-						// she gets up on her own line and goes once Ben is out of the way
-						{t: T('T06') + 0.35, post: 'stand', dur: 0.6, L: 'rest', R: 'rest'},
-			{t: T('T06') + 0.95, pos: [-0.3, 0, 0.08], look: 'JADA'},
+			// she gets up on her own line and goes once Ben is out of the way; she turns away from Sam first
+			// (getting up facing him swung her head into his)
+			{t: T('T06') + 0.55, face: [-0.3, 0, 0.08], dur: 0.5},
+			{t: T('T06') + 0.8, post: 'stand', dur: 0.6, L: 'rest', R: 'rest'},
+			{t: T('T06') + 1.4, pos: [-0.3, 0, 0.08], look: 'JADA'},
 			{t: T('T06') + 1.83, pos: [-0.8, 0, -0.2]},
 			{t: T('T06') + 2.65, pos: S(5)},
 			{t: T('T06') + 3.43, face: C, post: 'sit', dur: 0.6},
@@ -239,8 +242,11 @@ export const P2: PartData = {
 			{t: tSwing + 0.05, look: CLOSET, emo: 'shock', R: 'lap', dur: 0.25},
 			// "Guys... look at the closet door." she gets up and goes closer with her phone
 			{t: T('J06') + 0.3, post: 'stand', dur: 0.7, L: 'rest'},
-			{t: T('J06') + 1.0, pos: [0.0, 0, -0.05], look: CLOSET, R: {k: 'phone', at: CLOSET}, emo: 'scared'},
-			{t: T('J06') + 2.2, pos: READ_AT, face: CLOSET},
+			{t: T('J06') + 1.0, pos: [0.0, 0, -0.1], look: CLOSET, R: {k: 'phone', at: CLOSET}, emo: 'scared'},
+			// round the open end of the circle and behind Sam (straight across went right through Ben)
+			{t: T('J06') + 2.0, pos: [0.36, 0, -0.82]},
+			{t: T('J06') + 3.0, pos: [1.42, 0, -0.74]},
+			{t: T('J06') + 4.0, pos: READ_AT, face: CLOSET},
 			// reading the rules (her eyes follow the lines)
 			{t: T('J07'), look: [CLOSET[0], 1.65, CLOSET[2]], emo: 'focus'},
 			{t: W('J07', 'learns'), look: [CLOSET[0], 1.3, CLOSET[2]]},

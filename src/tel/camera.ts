@@ -409,5 +409,5 @@ export const cameraAt = (f: Frame): CamOut | null => {
 	}
 	return {...c, idx: i, pov: s.k === 'pov' || !!s.pov};
 };
-export const _cam = {lenv, dist2};
+export const _cam = {lenv, dist2, roomOk};
 export type {Act};

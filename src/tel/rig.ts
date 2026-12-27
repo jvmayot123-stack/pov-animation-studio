@@ -514,19 +514,39 @@ export type Startle = {t: number; who?: string[]; k?: number};
 export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, startles: Startle[] = [], fear = 0): Ctx => {
 	const P = new Map<string, ReturnType<typeof posAt>>();
 	for (const cc of cast) P.set(cc.c.key, posAt(cc, t));
+	const CC = new Map(cast.map((cc) => [cc.c.key, cc] as const));
 	const posOf = (k: string) => P.get(k)?.p ?? null;
 	const acts = new Map<string, Act>();
 	const ctx: Ctx = {t, acts, pts};
 	const lidOf = new Map<string, number>();
 		const runInfo = new Map<string, {ph: number; st: number; runK: number}>();
 	// body yaw at another moment (face keys + walk heading), to know how fast someone is turning
-	const yawAt = (cc: Compiled, tt: number, p: V3): number => {
-		const mm = posAt(cc, tt);
+	// the rest yaw (face keys only, no walk)
+	const restAt = (cc: Compiled, tt: number, p: V3): number => {
 		const fs = segAt(cc.face, tt);
 		const a0 = yawFor(cc, fs.cur.prev, p, posOf, pts);
 		const a1 = yawFor(cc, fs.cur.v, p, posOf, pts);
-		let y = a0 + wrapPi(a1 - a0) * faceU(fs, a0, a1, tt);
-						if (mm.dir && !mm.back) y = y + wrapPi(walkHeading(mm) - y) * walkK(mm, y);
+		return a0 + wrapPi(a1 - a0) * faceU(fs, a0, a1, tt);
+	};
+	// turning into a walk and out of it again. Which way round is decided from where the body faced when the
+	// walk began (turning in) and where it will face when it ends (turning out); deciding it every frame
+	// flipped a body by a whole turn when a walk went almost straight away from where it was facing.
+	// A shuffle of a few centimetres is a side-step: no turn at all.
+	const walkBlend = (cc: Compiled, mm: MoveInfo, rest: number, tt: number, p: V3): number => {
+		const wh = walkHeading(mm);
+		const len = mm.dir ? Math.hypot(mm.dir[0], mm.dir[2]) : 0;
+		const shortK = mm.inDir ? 1 : ease(clamp01((len - 0.2) / 0.4));
+		if (shortK <= 0) return rest;
+		const el = mm.el ?? 0;
+		const rem = mm.rem ?? 0;
+		const ref = el < rem ? wrapPi(wh - restAt(cc, tt - el, p)) : wrapPi(Math.atan2(mm.dir![0], mm.dir![2]) - restAt(cc, tt + rem, p));
+		const d = ref + wrapPi(wh - rest - ref);
+		return rest + d * walkK(mm, rest) * shortK;
+	};
+	const yawAt = (cc: Compiled, tt: number, p: V3): number => {
+		const mm = posAt(cc, tt);
+		let y = restAt(cc, tt, p);
+		if (mm.dir && !mm.back) y = walkBlend(cc, mm, y, tt, p);
 		return y;
 	};
 	// pass 1: bodies
@@ -539,8 +559,8 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const yPrev = yawFor(cc, fs.cur.prev, m.p, posOf, pts);
 		const yNow = yawFor(cc, fs.cur.v, m.p, posOf, pts);
 		let yaw = yPrev + wrapPi(yNow - yPrev) * faceU(fs, yPrev, yNow, t);
-						if (m.dir && !m.back) yaw = yaw + wrapPi(walkHeading(m) - yaw) * walkK(m, yaw);
-				const run = m.run ? 1 : 0;
+		if (m.dir && !m.back) yaw = walkBlend(cc, m, yaw, t, m.p);
+		const run = m.run ? 1 : 0;
 		const still = !!c.still;
 		const seedF = hash(c.key.length * 5.3 + c.key.charCodeAt(0) * 0.7);
 		const upright = (1 - pv.sit) * (1 - pv.kneel) * (1 - pv.fours) * (1 - pv.crouch) * (1 - pv.bench);
@@ -613,37 +633,104 @@ export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, s
 		const base = a.pose;
 		const h = headCenter(a.look, a.pos, base, a.scale);
 		const yaw = base.rotY ?? 0;
-		const ls = segAt(cc.look, t);
-		const ang = (tg: Tgt | null): [number, number] => {
-			if (tg === null) return [0, 0];
-			const p = resolveTgt(ctx, tg, h);
-			const yawT = wrapPi(faceTo(h, p) - yaw);
-			const pitch = -Math.atan2(p[1] - h[1], Math.max(0.05, dist2(h, p)));
-			return [yawT, pitch];
+		// gaze directions in WORLD yaw, blended in world space: a body turning under a head that's looking at
+		// something no longer drags the target across 'straight behind' (which flipped the head in one frame)
+		// a point almost straight below the head (a phone in the lap, the floor at their feet) has no real
+		// direction: the closer it is, the more the head just faces the way the body does and looks down
+		const near = (o: V3, p: V3, w: number, by: number) => {
+			const k = ease(clamp01((dist2(o, p) - 0.12) / 0.33));
+			return by + wrapPi(w - by) * k;
 		};
-				const [y0, p0] = ang(ls.cur.prev);
-		const [y1, p1] = ang(ls.cur.v);
-		const dY = Math.abs(wrapPi(y1 - y0));
-		const lt = t - ls.cur.t;
-		// the eyes jump to a new target first (a saccade); the head follows a beat later (slower on big
-		// turns, with a tiny settle); the shoulders come round last
-		const hd = Math.max(ls.cur.d, 0.2 + 0.24 * dY);
-		const hu0 = clamp01((lt - 0.05) / hd);
-		const hu = ease(hu0) + 0.05 * Math.sin(Math.PI * hu0) * hu0;
-		const eu = ease(clamp01(lt / 0.07));
-		const bu = ease(clamp01((lt - 0.14) / (hd * 1.5)));
-		const hyRaw = y0 + wrapPi(y1 - y0) * hu;
-		let hp = lerp(p0, p1, hu);
-		const eyY = y0 + wrapPi(y1 - y0) * eu;
-		const eyP = lerp(p0, p1, eu);
+		const ang = (tg: Tgt | null): [number, number] => {
+			if (tg === null) return [yaw, 0];
+			const p = resolveTgt(ctx, tg, h);
+			const pitch = -Math.atan2(p[1] - h[1], Math.max(0.05, dist2(h, p)));
+			return [near(h, p, faceTo(h, p), yaw), pitch];
+		};
+		// each channel (head, eyes, shoulders) starts a new look from where it actually was at that moment,
+		// not from where the last look was heading (keys closer together than a full turn made heads jump)
+		const LS = cc.look;
+		let li = 0;
+		while (li + 1 < LS.length && LS[li + 1].t <= t) li++;
+		const ysC = new Map<number, number>();
+		// where a target was at another moment (positions only), so the shape of each head turn is fixed
+		// when the look begins and doesn't change while the turn plays out
+		const hOff = subv(h, a.pos);
+		const angAt = (tg: Tgt | null, tt: number): [number, number] => {
+			if (Math.abs(tt - t) < 1e-6) return ang(tg);
+			const me = posAt(cc, tt).p;
+			const o: V3 = [me[0] + hOff[0], me[1] + hOff[1], me[2] + hOff[2]];
+			if (tg === null) return [yawAt(cc, tt, me), 0];
+			let p: V3;
+			if (Array.isArray(tg)) p = tg;
+			else if (ctx.pts[tg]) p = ctx.pts[tg];
+			else {
+				const k = tg.split('.')[0];
+				const oc = CC.get(k);
+				const oa = acts.get(k);
+				if (!oc || !oa) return ang(tg);
+				const q = posAt(oc, tt).p;
+				const now = resolveTgt(ctx, tg, h);
+				p = [q[0] + now[0] - oa.pos[0], now[1], q[2] + now[2] - oa.pos[2]];
+			}
+			return [near(o, p, faceTo(o, p), yawAt(cc, tt, me)), -Math.atan2(p[1] - o[1], Math.max(0.05, dist2(o, p)))];
+		};
+		const gz = (i: number, tt: number, k: 0 | 1 | 2, depth: number): [number, number] => {
+			const sg = LS[i];
+			const [we, pe] = angAt(sg.v, tt);
+			if (sg.d <= 0.002) return [we, pe]; // a jump (a cut to a new scene): already looking there
+			const [wp, pp] = depth > 0 && i > 0 ? gz(i - 1, sg.t, k, depth - 1) : angAt(sg.prev, sg.t);
+			let ys = ysC.get(i);
+			if (ys === undefined) {
+				ys = yawAt(cc, sg.t, posAt(cc, sg.t).p);
+				ysC.set(i, ys);
+			}
+			// the gaze swings through the front of the body (as it stood when this look began), the way a
+			// person turns their head along with their shoulders, not round the back of their own neck; but
+			// never the long way round for a small change. Decided once, from where things were at the start.
+			const weS = angAt(sg.v, sg.t)[0];
+			const dA = wrapPi(weS - wp);
+			const r0 = wrapPi(wp - ys);
+			const behind = Math.abs(r0 + dA) > Math.PI;
+			const dB = dA - 2 * Math.PI * Math.sign(dA);
+			const dS = behind && Math.abs(dB) <= 3.9 ? dB : dA;
+			// follow the target if it moves on, staying on the same side of the turn
+			const dW = dS + wrapPi(we - wp - dS);
+			const hd = Math.max(sg.d, 0.2 + 0.24 * Math.abs(dS));
+			const lt = tt - sg.t;
+			let u: number;
+			if (k === 0) {
+				// the head follows a beat after the eyes (slower on big turns, with a tiny settle)
+				const u0 = clamp01((lt - 0.05) / hd);
+				u = ease(u0) + 0.05 * Math.sin(Math.PI * u0) * u0;
+			} else if (k === 1) u = ease(clamp01(lt / 0.07)); // the eyes jump first (a saccade)
+			else u = ease(clamp01((lt - 0.14) / (hd * 1.5))); // the shoulders come round last
+			return [wp + dW * u, lerp(pp, pe, u)];
+		};
+		const rel = (w: number) => wrapPi(w - yaw);
+		// size and age of the current look change (a blink rides on a big turn)
+		const lt = t - LS[li].t;
+		const dY = Math.abs(wrapPi(ang(LS[li].v)[0] - gz(li, LS[li].t, 0, 1)[0]));
+		const [wH, pH] = gz(li, t, 0, 2);
+		const [wE, pE] = gz(li, t, 1, 2);
+		const [wB] = gz(li, t, 2, 2);
+		const hw = rel(wH);
+		let hp = pH;
+		const eyW = rel(wE);
+		const eyP = pE;
 		const ri0 = runInfo.get(c.key)!;
-		const twist = a.still || (base.fours ?? 0) > 0.3 ? 0 : Math.max(-0.32, Math.min(0.32, 0.3 * (y0 + wrapPi(y1 - y0) * bu))) * (1 - clamp01(ri0.st / 0.2));
+		// a gaze right behind someone: the head eases back to the front instead of flipping from one shoulder
+		// to the other (the turn limits fade out over the last 0.9 rad before straight back)
+		const fall = (v: number) => clamp01((Math.PI - Math.abs(v)) / 0.9);
+		const yb = rel(wB);
+		const twist = a.still || (base.fours ?? 0) > 0.3 ? 0 : Math.sign(yb) * Math.min(0.32, 0.3 * Math.abs(yb)) * fall(yb) * (1 - clamp01(ri0.st / 0.2));
 		// the neck turns so far; past that the eyes take the rest
 		const HY = 1.05;
-		const hy = Math.max(-HY, Math.min(HY, hyRaw - twist));
+		const hd0 = hw - twist;
+		const hy = Math.sign(hd0) * Math.min(HY, Math.abs(hd0)) * fall(hw);
 		hp = Math.max(-0.6, Math.min(0.55, hp));
 		const clampA = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-		const pupX = clampA(Math.tan(clampA(eyY - hy - twist, 0.5)) / 0.42, 1.15);
+		const pupX = clampA(Math.tan(clampA(wrapPi(eyW - hy - twist), 0.5)) / 0.42, 1.15) * fall(eyW);
 		const pupY = clampA(-Math.tan(clampA(eyP - hp, 0.4)) / 0.42, 0.8);
 		// little eye darts between things (more when scared); Pip barely moves her eyes
 		const sd = c.key.length * 1.7 + c.key.charCodeAt(0) * 0.31;

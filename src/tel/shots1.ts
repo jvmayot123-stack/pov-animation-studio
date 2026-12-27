@@ -40,7 +40,7 @@ export const SHOTS1: Shot[] = [
 	{t: T('M03') - 0.1, k: 'cu', who: 'MILO', side: 0.3, fov: 40},
 	{t: T('P01') - 0.15, k: 'cu', who: 'PIP', side: 0.15, d: 1.05, fov: 38, push: 0.1},
 	{t: T('P02') - 0.15, k: 'look', pos: [0.12, 1.25, -0.62], to: 'PIP', fov: 46}, // she comes in toward the lens (Sam not in the way)
-	{t: T('T02') - 0.15, k: 'ots', who: 'PIP', to: 'TESSA', d: 0.5, side: 0.25, fov: 40},
+	{t: T('T02') - 0.15, k: 'look', pos: [0.0, 1.45, -1.4], to: 'TESSA', fov: 44}, // fixed: the over-Pip shot started inside Sam's head and swung as Pip walked
 	{t: T('P03') - 0.15, k: 'cu', who: 'PIP', side: -0.3, d: 1.0, fov: 40},
 		// (S01 is Sam's inner voice: hold on Pip, the one nobody could say no to)
 

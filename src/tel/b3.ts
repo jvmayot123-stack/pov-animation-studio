@@ -39,10 +39,13 @@ const four = W('T16', 'four');
 export const P3: PartData = {
 	keys: {
 		SAM: [
-			// "Don't open it. Please." he goes to Tessa, round the west end of the couch
-			{t: T('S14') - 0.3, pos: [-1.3, 0, 0.3], look: 'TESSA', emo: 'terror', L: 'rest', R: 'rest'},
-			{t: T('S14') + 1.9, pos: [-1.8, 0, 1.15]},
-			{t: T('S14') + 3.15, face: 'TESSA', L: 'plead', R: 'plead', lean: 0.08, emo: 'terror'},
+			// "Don't open it. Please." frozen where he stands, facing her; then he hurries to her, round the
+			// south of Milo and the west end of the couch, and begs
+			{t: T('S14') - 0.5, face: 'TESSA', look: 'TESSA', emo: 'terror', L: 'rest', R: 'rest', dur: 0.45},
+			{t: W('S14', 'Please') + 0.25, L: {k: 'reach', at: 'TESSA', open: 1}, dur: 0.3},
+			{t: W('S14', 'whispered') - 0.45, pos: [-1.3, 0, 0.3], dur: 1.45, L: 'rest'},
+			{t: W('S14', 'whispered') + 0.9, pos: [-1.8, 0, 1.15], dur: 1.0},
+			{t: W('S14', 'knows') - 0.05, face: 'TESSA', L: 'plead', R: 'plead', lean: 0.08, emo: 'terror'},
 			// his OWN voice, outside
 			{t: T('S15') + 0.1, look: FRONT, emo: 'shock', L: 'rest', R: 'rest', lean: 0},
 			{t: T('S15') + 1.05, pos: [-1.55, 0, 1.98]},
