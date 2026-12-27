@@ -143,7 +143,7 @@ export const P1: PartData = {
 			// the voice right behind your ear... you whip round
 			{t: T('S05') + 0.2, emo: 'terror', look: [C[0] + 0.25, 0.72, C[2]]},
 			{t: T('w:S05:real'), look: [C[0] + 0.6, 0.72, C[2] + 0.2], dur: 0.6},
-			{t: T('S06') - 0.35, look: [1.6, 0.8, 1.1], face: [1.5, 0, 0.9], L: 'brace', dur: 0.25},
+			{t: T('S06') - 0.6, look: [1.6, 0.8, 1.1], face: [1.5, 0, 0.9], L: {k: 'reach', at: [1.0, 0.72, 0.5], open: 1}, dur: 0.3}, // turned before he shouts, a hand up toward the voice
 			{t: tRelight + 0.2, look: 'PIP', face: C, L: 'rest', emo: 'shock', dur: 0.5},
 		],
 		TESSA: [
@@ -191,7 +191,8 @@ export const P1: PartData = {
 			{t: T('R03'), emo: 'pout'},
 			{t: T('#door_shut') + 2.6, R: {k: 'phone', at: [-0.8, 0.5, -1.4]}, look: [-0.8, 0.5, -1.4], emo: 'calm'},
 			{t: T('J01'), look: 'JADA'},
-			{t: T('M02'), look: 'TESSA', emo: 'sly', L: {k: 'reach', at: [-1.2, 0.9, 0.0], open: 1}},
+			{t: T('M02') - 0.35, face: 'TESSA', look: 'TESSA', emo: 'sly', dur: 0.4}, // turns to her before he talks
+			{t: T('M02'), L: {k: 'reach', at: [-0.32, 0.95, 0.5], open: 1}},
 			{t: T('w:M02:stare'), look: 'SAM'},
 			{t: T('M02e'), L: 'rest'},
 			{t: tFlash + 0.12, look: 'PIP', face: 'PIP', R: {k: 'phone', at: 'PIP'}, emo: 'shock', lean: -0.12, dur: 0.3},
@@ -225,7 +226,7 @@ export const P1: PartData = {
 			{t: T('R03'), look: 'RAY', emo: 'worried'},
 			// her phone: 9%
 			{t: T('#door_shut') + 1.8, R: {k: 'phone', at: [-1.2, 0.3, -1.4]}, look: 'JADA.hand', emo: 'worried'},
-			{t: T('J01') + 0.4, look: 'TESSA'},
+			{t: T('J01') - 0.35, look: 'SAM', dur: 0.32}, // up from the phone to Sam before she speaks (faces the lens)
 			{t: T('B01'), look: 'BEN'},
 			{t: T('M02'), look: 'MILO'},
 			{t: tFlash + 0.12, look: 'PIP', face: 'PIP', R: {k: 'phone', at: 'PIP'}, emo: 'shock', dur: 0.35},
@@ -288,7 +289,8 @@ export const P1: PartData = {
 			{t: T('M01'), look: 'MILO', emo: 'bored'},
 			{t: T('R03'), look: 'MILO', emo: 'bored'},
 			{t: T('R03') + 0.45, pos: DOOR_IN, look: 'MILO'},
-			{t: T('R03') + 1.15, pos: DOOR_OUT, look: null},
+			// says it to Milo, then goes (out by the time the door shuts)
+			{t: T('w:R03:out') - 0.12, pos: DOOR_OUT, look: null},
 			{t: T('#door_shut') + 0.8, hide: true},
 		],
 		PIPD: [jump(0, [-0.68, 0, -3.15], {hide: true, face: 0, y: 0.28, L: 'rest', R: 'rest', emo: 'calm'}), {t: tCO4, hide: false}, {t: tCO5, hide: true}],

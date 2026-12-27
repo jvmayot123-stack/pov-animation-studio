@@ -3,6 +3,7 @@ import {headCenter} from '../sign/Kid';
 import {Frame, frameAt, tgtAt} from './blocking';
 import {CAB} from './cabin';
 import {headOfAct, Act} from './rig';
+import {lineOf} from './plan';
 
 // =====================================================================
 // The camera: a list of shots (cuts), each a framing rule that reads the frame (where the actors are).
@@ -142,9 +143,9 @@ const segDist = (p1: V3, q1: V3, p2: V3, q2: V3): number => {
 };
 type Box = [number, number, number, number, number]; // x0 x1 z0 z1 ytop
 const FURN: Box[] = [
-	[-1.3, 0.9, 0.82, 1.75, 0.78], // couch
+	[-1.45, 1.05, 0.8, 1.95, 1.0], // couch (the back reaches z 1.72, 0.97 high; a lens just behind it saw only red)
 	[-2.85, -1.85, 0.6, 1.5, 1.05], // armchair
-	[1.05, 1.55, 1.1, 1.6, 0.7], // side table
+	[1.05, 1.55, 1.1, 1.6, 1.1], // side table and its lamp (the shade is up to 1.08)
 	[-3.2, -2.3, -1.5, 0.3, 1.25], // fireplace
 ];
 const roomOk = (p: V3): number => {
@@ -181,7 +182,7 @@ const facing = (f: Frame, cam: V3, keys: string[]): number => {
 		const a = f.ctx.acts.get(k);
 		if (!a) continue;
 		const h = headOfAct(a);
-		const yaw = (a.pose.rotY ?? 0) + (a.pose.headYaw ?? 0);
+		const yaw = (a.pose.rotY ?? 0) + (a.pose.twist ?? 0) + (a.pose.headYaw ?? 0);
 		const fw: V3 = [Math.sin(yaw), 0, Math.cos(yaw)];
 		const to = subv(cam, h);
 		const l = Math.hypot(to[0], to[2]) || 1;
@@ -277,6 +278,7 @@ let SHOTS: Shot[] = [];
 export const setShots = (s: Shot[]) => {
 	SHOTS = [...s].sort((a, b) => a.t - b.t);
 	VCACHE.clear();
+	ACACHE.clear();
 };
 export const shotIndex = (t: number) => {
 	let i = 0;
@@ -285,6 +287,75 @@ export const shotIndex = (t: number) => {
 };
 export const shotList = () => SHOTS;
 export const shotVariant = (i: number) => VCACHE.get(i);
+// ---------------------------------------------------------------------
+// close-ups and two-shots don't orbit with the head: the lens is placed once per shot (at the moment, of three,
+// that keeps the faces most toward the lens and the view clearest across the whole hold) and then only travels
+// with the actor's feet if they walk. The aim still follows the head. (Following the head's yaw every frame swung
+// the camera up to 2 m when someone turned to look at somebody else.)
+type Anchor = {pos: V3; root: V3};
+const ACACHE = new Map<number, Anchor | null>();
+const rootOf = (s: Shot, f: Frame): V3 | null => {
+	const A = f.ctx.acts.get(s.who!);
+	if (!A) return null;
+	if (s.k === 'two') {
+		const B = f.ctx.acts.get(s.b!);
+		return B ? lerp3(A.pos, B.pos, 0.5) : null;
+	}
+	return A.pos;
+};
+const noPush = (s: Shot): Shot => (s.push ? {...s, push: undefined} : s);
+// how much each face turns away from the lens: 0 frontal, 1 profile, 2 the back of the head
+const turnAway = (f: Frame, cam: V3, keys: string[]): number => {
+	let pen = 0;
+	for (const k of keys) {
+		const a = f.ctx.acts.get(k);
+		if (!a) continue;
+		const h = headOfAct(a);
+		const yaw = (a.pose.rotY ?? 0) + (a.pose.twist ?? 0) + (a.pose.headYaw ?? 0);
+		const to = subv(cam, h);
+		const l = Math.hypot(to[0], to[2]) || 1;
+		const dot = (Math.sin(yaw) * to[0] + Math.cos(yaw) * to[2]) / l;
+		pen += 1 - dot + (dot < 0.2 ? 0.6 : 0);
+	}
+	return pen;
+};
+const anchorOf = (s: Shot, i: number, t0: number, t1: number, vr: Vr): Anchor | null => {
+	if (ACACHE.has(i)) return ACACHE.get(i)!;
+	const lo = t0 + 0.05;
+	const hi = Math.max(lo, t1 - 0.05);
+	const at = (u: number) => lo + (hi - lo) * u;
+	const keys = s.k === 'two' ? [s.who!, s.b!] : [s.who!];
+	// sample the hold; the moments the subject is talking count double (that's when the mouth has to show)
+	const st = [0.1, 0.3, 0.5, 0.7, 0.9].map(at);
+	const sf = st.map((tt) => frameAt(tt));
+	const sw = st.map((tt) => (keys.some((k) => lineOf(k, tt)) ? 2 : 1));
+	const cf = [0.08, 0.3, 0.5, 0.7, 0.92].map((u) => frameAt(at(u)));
+	// the side and distance stay as the variant picker chose them (it knows the walls); only the moment is chosen here
+	let best: Anchor | null = null;
+	let bestS = Infinity;
+	for (const fc of cf) {
+		const r = rootOf(s, fc);
+		const c = evalShot(noPush(s), fc, t0, t1, vr);
+		if (!r || !c) continue;
+		let sc = 0;
+		sf.forEach((f, j) => {
+			const r2 = rootOf(s, f);
+			if (!r2) {
+				sc += 3 * sw[j];
+				return;
+			}
+			const p = addv(c.pos, subv(r2, r));
+			const subj = s.k === 'two' ? lerp3(headOf(f, s.who!) ?? c.tgt, headOf(f, s.b!) ?? c.tgt, 0.5) : headOf(f, s.who!) ?? c.tgt;
+			sc += sw[j] * (turnAway(f, p, keys) + occl(f, p, subj, keys) + roomOk(p));
+		});
+		if (sc < bestS - 1e-6) {
+			bestS = sc;
+			best = {pos: c.pos, root: r};
+		}
+	}
+	ACACHE.set(i, best);
+	return best;
+};
 export type CamOut = Cam & {idx: number; pov: boolean};
 export const cameraAt = (f: Frame): CamOut | null => {
 	const t = f.t;
@@ -294,7 +365,14 @@ export const cameraAt = (f: Frame): CamOut | null => {
 	const t0 = s.t;
 	const t1 = i + 1 < SHOTS.length ? SHOTS[i + 1].t : t0 + 4;
 		const vr = s.k === 'cu' || s.k === 'two' || s.k === 'ots' ? pickVariant(s, i, t0, t1) : V0;
-	let c = evalShot(s, f, t0, t1, vr);
+	const anch = s.k === 'cu' || s.k === 'two' ? anchorOf(s, i, t0, t1, vr) : null;
+	const ev = (ff: Frame): Cam | null => {
+		const cc = evalShot(anch ? noPush(s) : s, ff, t0, t1, vr);
+		if (!cc || !anch) return cc;
+		const r = rootOf(s, ff);
+		return r ? {...cc, pos: addv(anch.pos, subv(r, anch.root))} : cc;
+	};
+	let c = ev(f);
 	if (!c) return null;
 	if (s.k !== 'cam') {
 		// aim/position averaged over +-2 frames inside the shot: nods and syllable bobs don't twitch the frame
@@ -305,7 +383,7 @@ export const cameraAt = (f: Frame): CamOut | null => {
 		for (let j = -2; j <= 2; j++) {
 			const tt = t + j / 30;
 			if (shotIndex(tt) !== i) continue;
-			const cc = j === 0 ? c : evalShot(s, frameAt(tt), t0, t1, vr);
+			const cc = j === 0 ? c : ev(frameAt(tt));
 			if (!cc) continue;
 			const w = W[j + 2];
 			for (let q = 0; q < 3; q++) {
@@ -315,6 +393,11 @@ export const cameraAt = (f: Frame): CamOut | null => {
 			ws += w;
 		}
 		if (ws > 0) c = {...c, tgt: scalev(acc, 1 / ws), pos: scalev(accP, 1 / ws)};
+	}
+	// the slow push, applied after the anchor (toward wherever the face is now)
+	if (anch && s.push) {
+		const k = s.push * ease(clamp01((t - t0) / Math.max(0.5, t1 - t0)));
+		c = {...c, pos: lerp3(c.pos, c.tgt, k)};
 	}
 	const hh = s.hh ?? 0;
 	if (hh > 0) {

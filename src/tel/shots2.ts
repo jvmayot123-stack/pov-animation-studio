@@ -8,8 +8,8 @@ const DOOR_C: [number, number, number] = [2.41, 1.2, 2.23];
 export const SHOTS2: Shot[] = [
 	// PART 2 card over the circle
 	{t: T('#part2'), k: 'cam', pos: [-0.2, 1.95, -2.2], tgt: [-0.2, 0.4, 0.25], fov: 52},
-	{t: T('S07') - 0.15, k: 'cu', who: 'SAM', side: 0.3, fov: 40, push: 0.08},
-	{t: T('T06') - 0.15, k: 'cu', who: 'TESSA', side: -0.2, fov: 40},
+	{t: T('S07') - 0.15, k: 'look', pos: [0.08, 1.0, 1.16], to: 'SAM', fov: 40}, // he tells Tessa: from her side, clear of her head
+	{t: T('T06') - 0.15, k: 'look', pos: [1.2, 1.02, 0.5], to: 'TESSA', fov: 42}, // she snaps at Sam: from his side
 	// everybody swaps places: the master from the lake window
 	{t: T('T06e') - 0.3, k: 'cam', pos: [-0.2, 2.0, -2.25], tgt: [-0.2, 0.4, 0.2], fov: 54},
 	// the new line, ear to ear
@@ -20,7 +20,7 @@ export const SHOTS2: Shot[] = [
 	{t: T('B03') - 0.5, k: 'two', who: 'BEN', b: 'SAM', d: 0.95, fov: 42},
 	{t: T('S08') - 0.2, k: 'cu', who: 'SAM', side: 0.1, d: 1.05, fov: 38, push: 0.1},
 	{t: T('T08') - 0.15, k: 'cu', who: 'TESSA', side: 0.3, fov: 40},
-	{t: T('P10') - 0.15, k: 'two', who: 'PIP', b: 'MILO', d: 1.2, fov: 42},
+	{t: T('P10') - 0.15, k: 'look', pos: [-0.35, 0.88, 0.15], to: 'PIP', fov: 44}, // Pip tells on Milo: in front of her, clear of the couch
 	{t: T('M07') - 0.2, k: 'cu', who: 'MILO', side: 0.3, fov: 42},
 	{t: T('J05') - 0.15, k: 'cu', who: 'JADA', side: 0.2, fov: 40, push: 0.08},
 	// the closet door creaks open on its own

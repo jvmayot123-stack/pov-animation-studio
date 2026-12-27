@@ -68,10 +68,11 @@ export const P3: PartData = {
 			{t: tSlam + 0.45, R: 'rest'},
 			{t: tSlam + 0.5, pos: [1.2, 0, -1.2], back: true, emo: 'terror'},
 			{t: T('B05'), look: 'BEN', emo: 'scared'},
-			// "Nothing. It's... nothing." (he's lying)
+			{t: T('B05') + 0.6, face: 'BEN', dur: 0.7}, // turned to Ben before he answers
+			// "Nothing. It's... nothing." (he's lying): says it to Ben standing still, then joins the circle
 			{t: T('S18'), look: 'BEN', emo: 'worried'},
-			{t: T('S18') + 0.25, pos: V_S},
-			{t: T('S18') + 1.7, face: GC, look: 'TESSA', dur: 0.6},
+			{t: T('S18e') + 0.05, pos: V_S},
+			{t: T('S18e') + 1.15, face: GC, look: 'TESSA', dur: 0.6},
 			{t: T('T12'), look: 'TESSA', emo: 'worried'},
 			{t: W('T12', 'you'), emo: 'shock'},
 			{t: T('M11'), look: 'MILO'},
@@ -81,7 +82,9 @@ export const P3: PartData = {
 			{t: T('T14'), look: 'TESSA', emo: 'worried'},
 			{t: W('T14', 'closet') + 0.1, look: CLOSET, emo: 'scared'},
 			// "Wait, that's crazy—"
-			{t: T('S19') - 0.1, look: 'TESSA', L: 'plead', R: 'plead', lean: 0.12, emo: 'angry'},
+			// his head is on Tessa before 'Wait' (a turn during the words swung the close-up round)
+			{t: T('S19') - 0.55, look: 'TESSA', dur: 0.35},
+			{t: T('S19') - 0.1, L: 'plead', R: 'plead', lean: 0.12, emo: 'angry'},
 			{t: T('T15') - 0.05, L: 'rest', R: 'rest', lean: 0},
 			// hands up for Milo... (Sam votes Milo, and can't look at him)
 			{t: W('T15', 'milo') + 0.55, R: {k: 'raise', off: [0, -0.06, 0]}, look: 'MILO', emo: 'worried', dur: 0.35},

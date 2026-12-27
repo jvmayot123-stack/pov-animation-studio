@@ -42,18 +42,18 @@ export const SHOTS3: Shot[] = [
 	{t: T('#slam_back'), k: 'cam', pos: [0.6, 1.3, -0.95], tgt: [1.95, 1.0, -2.2], fov: 44},
 	{t: T('#slam_back') + 1.6, k: 'look', pos: [1.65, 1.3, -2.05], to: 'SAM', fov: 42},
 	{t: T('B05') - 0.15, k: 'cu', who: 'BEN', side: 0.3, fov: 40},
-	{t: T('S18') - 0.15, k: 'look', pos: [0.2, 1.4, 0.75], to: 'SAM', fov: 44},
+	{t: T('S18') - 0.15, k: 'look', pos: [0.2, 1.4, 0.75], to: 'SAM', fov: 32}, // tighter: his lie has to read on his face
 	// THE VOTE
 	{...VOTE, t: T('#turn_rug')},
 	{t: T('T12') - 0.15, k: 'cu', who: 'TESSA', side: 0.25, d: 1.2, fov: 42},
-	{t: W('T12', 'one') - 0.6, k: 'cam', pos: [-0.75, 1.55, -1.6], tgt: [-0.05, 0.95, 0.3], fov: 54},
+	{t: W('T12', 'two') + 0.12, k: 'cam', pos: [-0.75, 1.55, -1.6], tgt: [-0.05, 0.95, 0.3], fov: 54}, // after her line: stays on her face till she's said it
 	{t: T('M11') - 0.15, k: 'cu', who: 'MILO', side: 0.3, fov: 40},
 	{t: T('T13') + 0.3, k: 'cu', who: 'TESSA', side: -0.25, d: 1.2, fov: 42, push: 0.08},
 	{t: T('P13') - 0.15, k: 'cu', who: 'PIP', side: 0.2, d: 1.1, fov: 40},
 		{t: T('T14') - 0.15, k: 'cu', who: 'TESSA', side: 0.25, d: 1.3, fov: 42, push: 0.06},
 	// the closet (the rules still scratched inside the open door)
 	{t: W('T14', 'Until') - 0.15, k: 'cam', pos: [0.8, 1.4, 0.9], tgt: [2.2, 1.0, 2.75], fov: 46},
-	{t: T('S19') - 0.15, k: 'cu', who: 'SAM', side: 0.3, fov: 40},
+	{t: T('S19') - 0.15, k: 'look', pos: [-0.12, 1.31, -0.68], to: 'SAM', fov: 40}, // fixed: Sam pleads toward Tessa (and the lens)
 	// hands up for Milo... hands up for Sam
 		{...FRONT, t: T('T15') - 0.05},
 	// lightning: Pip's sleeves hang empty...

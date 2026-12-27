@@ -21,7 +21,7 @@ export const SHOTS4: Shot[] = [
 	// PART 4 card: the room, the closet door standing open on the right
 	{t: T('#part4'), k: 'cam', pos: [-1.9, 1.75, -1.65], tgt: [1.2, 1.0, 1.35], fov: 50},
 	// "Fine. Lock me in." he goes to it (past Jada, who steps out of his way)
-	{t: T('S20') - 0.1, k: 'look', pos: [1.3, 1.55, -1.25], to: 'SAM', fov: 46},
+	{t: T('S20') - 0.1, k: 'look', pos: [2.05, 1.4, 2.45], to: 'SAM', fov: 46}, // from the closet: he comes at the lens
 	{t: W('S20', 'if') - 0.15, k: 'look', pos: [2.35, 1.45, 0.72], to: 'SAM', fov: 40},
 	// "...then you'll know it's not me." backing in; Tessa follows him over
 	{t: W('S20', 'then') - 0.15, k: 'cam', pos: [2.25, 1.5, 0.5], tgt: [1.9, 1.1, 2.6], fov: 46},
