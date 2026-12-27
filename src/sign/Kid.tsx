@@ -815,7 +815,7 @@ export const handShape = (look: KidLook, p: KidPose, side: 1 | -1) => {
 			const q = hadd(pt, d, L);
 			const r = r0 * [1, 0.95, 0.9][k];
 			segs.push({a: pt, b: q, r, f: j + 1});
-			if (k === 2) nails.push({p: hadd(hadd(pt, d, L * 0.66), b, r * 0.8), d, b, s: [r * 0.74, L * 0.46 + r * 0.25, r * 0.3]});
+			if (k === 2) nails.push({p: hadd(hadd(pt, d, L * 0.66), b, r * 0.8), d, b, s: [r * 0.78, L * 0.5 + r * 0.25, r * 0.32]});
 			pt = q;
 		}
 	}
@@ -824,7 +824,7 @@ export const handShape = (look: KidLook, p: KidPose, side: 1 | -1) => {
 	type TS = {d: HV; b: HV; f: [number, number]};
 	const T_OPEN: TS = {d: [sx * 0.12, -0.6, 0.79], b: [-sx * 0.5, 0, 0.86], f: [0.04, 0.06]};
 	const T_REL: TS = {d: [sx * 0.36, -0.84, 0.36], b: [-sx * 0.3, 0, 0.95], f: [0.15, 0.22]};
-	const T_FIST: TS = {d: [sx * 0.69, -0.64, -0.3], b: [sx, 0, 0.15], f: [0.15, 0.32]};
+	const T_FIST: TS = {d: [sx * 0.72, -0.55, -0.42], b: [sx * 0.8, 0, 0.6], f: [0.28, 0.42]};
 	const T_GRIP: TS = {d: [sx * 0.72, -0.62, -0.16], b: [sx * 0.55, 0, 0.83], f: [0.22, 0.32]};
 	const lo = grip > 0 ? T_GRIP : T_FIST;
 	const mixT = (a: TS, c: TS, u: number): TS => ({d: [lerp(a.d[0], c.d[0], u), lerp(a.d[1], c.d[1], u), lerp(a.d[2], c.d[2], u)], b: [lerp(a.b[0], c.b[0], u), lerp(a.b[1], c.b[1], u), lerp(a.b[2], c.b[2], u)], f: [lerp(a.f[0], c.f[0], u), lerp(a.f[1], c.f[1], u)]});
@@ -837,7 +837,7 @@ export const handShape = (look: KidLook, p: KidPose, side: 1 | -1) => {
 		if (k > 0) [d, b] = bend(d, b, ts.f[k - 1]);
 		const L = H.tl[k];
 		const q = hadd(pt, d, L);
-		const r = H.tr * [1.2, 1, 0.94][k];
+		const r = H.tr * [1.1, 1, 0.93][k];
 		segs.push({a: pt, b: q, r, f: 0});
 		if (k === 2) nails.push({p: hadd(hadd(pt, d, L * 0.62), b, r * 0.8), d, b, s: [r * 0.78, L * 0.44 + r * 0.25, r * 0.3]});
 		pt = q;
@@ -920,7 +920,7 @@ const Hand: React.FC<{look: KidLook; p: KidPose; side: 1 | -1; q: THREE.Quaterni
 	const low = useContext(LowCtx);
 	const {H, segs, nails, sx} = handShape(look, p, side);
 	const c = look.gloves ?? look.skin;
-	const nailC = mix(look.skin, '#ffd6cf', 0.45);
+	const nailC = mix(look.skin, '#fff1ee', 0.55);
 	return (
 		<group quaternion={q}>
 			{/* wrist filler (hidden in the cuff unless the wrist bends) */}
@@ -929,7 +929,7 @@ const Hand: React.FC<{look: KidLook; p: KidPose; side: 1 | -1; q: THREE.Quaterni
 			{!low ? (
 				<>
 					{/* thumb muscle and the pad under the little finger */}
-					<Part g={G.sphere(1, 16)} c={c} p={[sx * H.pt * 0.26, H.y0 - H.pl * 0.46, H.pw * 0.2]} s={[H.pt * 0.4, H.pl * 0.34, H.pw * 0.24]} ink={false} />
+					<Part g={G.sphere(1, 16)} c={c} p={[sx * H.pt * 0.24, H.y0 - H.pl * 0.44, H.pw * 0.2]} s={[H.pt * 0.36, H.pl * 0.31, H.pw * 0.22]} ink={false} />
 					<Part g={G.sphere(1, 14)} c={c} p={[sx * H.pt * 0.2, H.y0 - H.pl * 0.52, -H.pw * 0.27]} s={[H.pt * 0.36, H.pl * 0.36, H.pw * 0.2]} ink={false} />
 				</>
 			) : null}
@@ -941,19 +941,25 @@ const Hand: React.FC<{look: KidLook; p: KidPose; side: 1 | -1; q: THREE.Quaterni
 						c={c}
 						p={[(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2, (sg.a[2] + sg.b[2]) / 2]}
 						q={segQ(sg.a, sg.b)}
-						ink={low ? false : 0.0035}
-						minPx={1.1}
-						maxPx={4.5}
+						ink={low ? false : 0.0038}
+						minPx={1.15}
+						maxPx={5.5}
 						shadow={!low}
 					/>
 				),
 			)}
 			{low
-				? // far kids: one stub per finger from the knuckle to the fingertip
-				  [0, 1, 2, 3].map((j) => {
+				? // far kids: each finger in two bent pieces (knuckle -> middle joint -> tip)
+				  [0, 1, 2, 3].flatMap((j) => {
 						const a = segs[j * 3].a;
+						const m = segs[j * 3].b;
 						const b = segs[j * 3 + 2].b;
-						return <Part key={'lf' + j} g={G.capsule(segs[j * 3].r, Math.max(0.001, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), 6)} c={c} p={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} q={segQ(a, b)} ink={false} shadow={false} />;
+						return [
+							[a, m],
+							[m, b],
+						].map(([u, v], k) => (
+							<Part key={'lf' + j + k} g={G.capsule(segs[j * 3].r * (k ? 0.93 : 1), Math.max(0.001, Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2])), 6)} c={c} p={[(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2]} q={segQ(u, v)} ink={false} shadow={false} />
+						));
 				  })
 				: null}
 			{!low && !look.gloves

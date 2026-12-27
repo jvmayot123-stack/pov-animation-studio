@@ -92,6 +92,30 @@ const SHOTS: Shot4[] = [
 	// Owen's eyelids flutter...
 	{t: FLUT.s - 0.03, k: 'look', pos: [1.16, 0.64, 2.75], to: 'OWENFACE', fov: 38, fov2: 33, dur: 2.4},
 ].sort((a, b) => a.t - b.t) as Shot4[];
+// which crowd kids come within 2.2 m of the lens, in view, at any of 5 points through a shot (pure, cached per shot)
+const nearCache = new Map<number, Set<string>>();
+const nearForShot = (i: number): Set<string> => {
+	const hit = nearCache.get(i);
+	if (hit) return hit;
+	const t0 = SHOTS[i].t;
+	const t1 = i + 1 < SHOTS.length ? SHOTS[i + 1].t : t0 + 3;
+	const out = new Set<string>();
+	for (const u of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+		const ff = frameAt(t0 + (t1 - t0) * u);
+		const cc = cameraAt(ff);
+		if (!cc) continue;
+		const fw = [cc.tgt[0] - cc.pos[0], cc.tgt[1] - cc.pos[1], cc.tgt[2] - cc.pos[2]];
+		const fl = Math.hypot(fw[0], fw[1], fw[2]) || 1;
+		for (const a of ff.actors) {
+			const v = [a.pos[0] - cc.pos[0], a.pos[1] + 0.8 - cc.pos[1], a.pos[2] - cc.pos[2]];
+			const d = Math.hypot(v[0], v[1], v[2]);
+			const ahead = (v[0] * fw[0] + v[1] * fw[1] + v[2] * fw[2]) / fl;
+			if (d < 2.2 && ahead > 0.2 && ahead / d > Math.cos(((cc.fov * 0.5 + 12) * Math.PI) / 180)) out.add(a.key);
+		}
+	}
+	nearCache.set(i, out);
+	return out;
+};
 const shotIndex = (t: number) => {
 	let i = 0;
 	while (i + 1 < SHOTS.length && SHOTS[i + 1].t <= t) i++;
@@ -297,7 +321,13 @@ export const SignScene4: React.FC<{t: number}> = ({t}) => {
 	const heroKeys = new Set(f.heroKeys ?? []);
 	const all = f.actors.filter((a) => !(c!.pov && a.key === 'LEO'));
 	const heroes = all.filter((a) => heroKeys.has(a.key));
-	const crowd = all.filter((a) => !heroKeys.has(a.key));
+	// crowd kids near the lens get the full-detail body and hands; the rest stay light. Decided once per shot
+	// (so nobody switches detail mid-shot and pops)
+	const near = nearForShot(shotIndex(f.t));
+	const nearCam = (a: (typeof all)[number]) => near.has(a.key);
+	const crowdAll = all.filter((a) => !heroKeys.has(a.key));
+	const crowdNear = crowdAll.filter(nearCam);
+	const crowd = crowdAll.filter((a) => !nearCam(a));
 	const drawKid = (a: (typeof all)[number]) =>
 		a.rot ? (
 			<group key={a.key} position={a.pos} rotation={[a.rot[0], a.rot[1], a.rot[2], 'YXZ']} scale={a.scale ?? 1}>
@@ -316,6 +346,7 @@ export const SignScene4: React.FC<{t: number}> = ({t}) => {
 				{heroes.map(drawKid)}
 				{f.heroExtra}
 			</HeroCtx.Provider>
+			{crowdNear.map(drawKid)}
 			<LowCtx.Provider value>
 				{crowd.map(drawKid)}
 				{f.crowdNode}
@@ -335,3 +366,5 @@ export const sign4Debug = (t: number) => {
 	return {cam: c, f, shot: c ? SHOTS[c.idx] : null};
 };
 export const _keepScene4 = [TWEET, HUM, KNEEL, CARD];
+export const nearDebug = (t: number) => nearForShot(shotIndex(t)).size;
+export const shotStartDebug = (i: number) => SHOTS[i].t;

@@ -458,6 +458,9 @@ export const frameAt = (t: number): Frame => {
 			rotY: yaw,
 			walkPh: ph,
 			stride: st,
+			// fingers never freeze: a slow, small open/close (well under 1 Hz)
+			openL: 0.34 + 0.07 * Math.sin(t * 0.83 + i * 1.7),
+			openR: 0.34 + 0.07 * Math.sin(t * 0.71 + i * 2.3 + 1),
 			lean: 0.05 + 0.06 * fear,
 			blink: shut ? 1 : blinkAt(t, i * 5 + 1),
 			squeeze: shut ? 0.45 + 0.5 * fear : 0,
@@ -479,6 +482,8 @@ export const frameAt = (t: number): Frame => {
 				pose.armR = [0.9 * dont + 0.05, 0.2];
 				pose.elbowR = 0.6 + 0.8 * dont;
 				pose.openR = 1;
+				// a real stop hand: fingers up, palm out toward the others
+				pose.aimR = {f: rotY([0.1, 1, 0.25], yaw), n: rotY([-0.15, 0.1, 1], yaw), k: dont};
 				pose.brow = -0.3 * dont + 0.6 * (1 - dont);
 			}
 			const recoil = kick(t, T('S4-02') - 0.02, 0.12, 0.9) + 0.6 * kick(t, T('w:S4-02:dear') - 0.05, 0.1, 0.6);
@@ -507,6 +512,8 @@ export const frameAt = (t: number): Frame => {
 				pose.armR = [0.85 * three + 0.05, 0.55 * three + 0.07];
 				pose.elbowR = 0.3;
 				pose.openR = 1;
+				// palm up and open, presenting the crowd
+				pose.aimR = {f: rotY([-0.75, 0.1, 0.65], yaw), n: [0, 1, 0], k: 0.85 * three};
 				pose.headYaw = (pose.headYaw ?? 0) - 0.5 * win(t, T('w:M4-01:three'), T('w:M4-01:we'), 0.3);
 				pose.brow = 0.9;
 			}
@@ -604,14 +611,14 @@ export const frameAt = (t: number): Frame => {
 		// real hand-holding: the left kid's hand in front, palm turned back; the right kid's behind, palm forward;
 		// palms together, fingers angled across and wrapped round the edge of the other hand
 		const fw: V3 = [-u[2], 0, u[0]];
-		const ja = addv(subv(J, scalev(u, gap)), scalev(fw, 0.013));
-		const jb = subv(addv(J, scalev(u, gap)), scalev(fw, 0.013));
+		const ja = addv(subv(J, scalev(u, gap)), scalev(fw, 0.016));
+		const jb = subv(addv(J, scalev(u, gap)), scalev(fw, 0.016));
 		const hk = ease(hold);
 		// before the grab the arms are where the acting put them
 		const ha = handWorld(LOOKS[k], pos[k], poses[k], 1);
 		const hb = handWorld(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1);
-		poses[k] = ik(LOOKS[k], pos[k], poses[k], 1, lerp3(ha, ja, hk), lerp(0.35, 0.22, hk));
-		poses[k + 1] = ik(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1, lerp3(hb, jb, hk), lerp(0.35, 0.22, hk));
+		poses[k] = ik(LOOKS[k], pos[k], poses[k], 1, lerp3(ha, ja, hk), lerp(0.35, 0.27, hk));
+		poses[k + 1] = ik(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1, lerp3(hb, jb, hk), lerp(0.35, 0.27, hk));
 		poses[k].aimL = {f: [u[0] * 0.62, -0.78, u[2] * 0.62], n: scalev(fw, -1), k: hk};
 		poses[k + 1].aimR = {f: [-u[0] * 0.62, -0.78, -u[2] * 0.62], n: fw, k: hk};
 		if (k === 0) tg.HANDS1 = J;
