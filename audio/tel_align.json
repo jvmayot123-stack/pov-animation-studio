@@ -1,0 +1,1478 @@
+{
+ "MOM": [
+  {
+   "i": 0,
+   "text": "[happy] Sam! You're home! How was the cabin?",
+   "s": 0.0,
+   "e": 2.66,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 2.977
+  },
+  {
+   "i": 1,
+   "text": "[excited] Well, guess what? Pip's staying with us this week! Isn't that fun?",
+   "s": 3.3,
+   "e": 7.18,
+   "score": 1.0,
+   "s0": 3.141,
+   "e0": 7.424
+  },
+  {
+   "i": 2,
+   "text": "[laughs] Your little cousin, silly. Pip!",
+   "s": 7.78,
+   "e": 10.3,
+   "score": 1.0,
+   "s0": 7.717,
+   "e0": 10.5
+  }
+ ],
+ "SAM": [
+  {
+   "i": 0,
+   "text": "[quietly, thinking to himself] Pip was the youngest. Nobody could ever say no to Pip.",
+   "s": 0.0,
+   "e": 3.3,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 3.5
+  },
+  {
+   "i": 1,
+   "text": "[thinking, uneasy] Pip's hands were freezing... and wet.",
+   "s": 4.06,
+   "e": 6.02,
+   "score": 1.0,
+   "s0": 3.94,
+   "e0": 6.485
+  },
+  {
+   "i": 2,
+   "text": "[whispering] One of you isn't real.",
+   "s": 6.74,
+   "e": 7.8,
+   "score": 1.0,
+   "s0": 6.671,
+   "e0": 7.999
+  },
+  {
+   "i": 3,
+   "text": "[shocked, defensive] What? No! That's what Pip said! I passed it exactly!",
+   "s": 8.4,
+   "e": 11.68,
+   "score": 1.0,
+   "s0": 8.317,
+   "e0": 11.88
+  },
+  {
+   "i": 4,
+   "text": "[slow, creepy whisper, very close] One of you isn't real.",
+   "s": 12.48,
+   "e": 14.14,
+   "score": 1.0,
+   "s0": 12.36,
+   "e0": 14.34
+  },
+  {
+   "i": 5,
+   "text": "[spinning around, terrified] WHO SAID THAT?!",
+   "s": 14.64,
+   "e": 15.32,
+   "score": 1.0,
+   "s0": 14.52,
+   "e0": 15.52
+  },
+  {
+   "i": 6,
+   "text": "[determined] Okay. Let's play again. This time, Tessa starts. I'll go last. Then you'll see.",
+   "s": 15.76,
+   "e": 20.6,
+   "score": 1.0,
+   "s0": 15.64,
+   "e0": 20.8
+  },
+  {
+   "i": 7,
+   "text": "[out loud, confused] Sam... is next?",
+   "s": 21.38,
+   "e": 22.3,
+   "score": 1.0,
+   "s0": 21.26,
+   "e0": 22.5
+  },
+  {
+   "i": 8,
+   "text": "[muffled, pounding on a door, desperate] Guys! Let me in! It's me! It's Sam!",
+   "s": 22.94,
+   "e": 25.74,
+   "score": 1.0,
+   "s0": 22.82,
+   "e0": 25.74
+  },
+  {
+   "i": 9,
+   "text": "[muffled, crying, desperate] I went out to check the car and the door locked behind me! Whoever's in there... that's NOT me!",
+   "s": 25.74,
+   "e": 30.56,
+   "score": 1.0,
+   "s0": 25.74,
+   "e0": 30.56
+  },
+  {
+   "i": 10,
+   "text": "[panicked] I'm right HERE! I've been here the whole time!",
+   "s": 30.56,
+   "e": 33.2,
+   "score": 1.0,
+   "s0": 30.56,
+   "e0": 33.2
+  },
+  {
+   "i": 11,
+   "text": "[muffled, slow whisper, right against the door] One of you isn't real.",
+   "s": 33.2,
+   "e": 35.32,
+   "score": 1.0,
+   "s0": 33.2,
+   "e0": 35.32
+  },
+  {
+   "i": 12,
+   "text": "[muffled, screaming, angry] OPEN THE DOOR!",
+   "s": 35.32,
+   "e": 36.72,
+   "score": 1.0,
+   "s0": 35.32,
+   "e0": 36.72
+  },
+  {
+   "i": 13,
+   "text": "[pleading] Don't open it. Please. It whispered in all our ears. It knows all our voices now.",
+   "s": 36.72,
+   "e": 42.1,
+   "score": 1.0,
+   "s0": 36.72,
+   "e0": 42.1
+  },
+  {
+   "i": 14,
+   "text": "[muffled, weak, shivering] Tessa, please... it's so cold out here... [whispering] let me in... let me in...",
+   "s": 42.1,
+   "e": 47.54,
+   "score": 1.0,
+   "s0": 42.1,
+   "e0": 47.54
+  },
+  {
+   "i": 15,
+   "text": "[thinking, scared] We didn't have running water. The power was out. The pump doesn't work without power.",
+   "s": 47.54,
+   "e": 52.12,
+   "score": 1.0,
+   "s0": 47.54,
+   "e0": 52.12
+  },
+  {
+   "i": 16,
+   "text": "[thinking, scared] The footprints didn't come from the bathroom. They came from the lake.",
+   "s": 52.12,
+   "e": 55.56,
+   "score": 1.0,
+   "s0": 52.12,
+   "e0": 55.76
+  },
+  {
+   "i": 17,
+   "text": "[lying, shaky] Nothing. It's... nothing.",
+   "s": 56.14,
+   "e": 57.66,
+   "score": 1.0,
+   "s0": 56.02,
+   "e0": 57.86
+  },
+  {
+   "i": 18,
+   "text": "[shocked] Wait, that's crazy\u2014",
+   "s": 58.34,
+   "e": 59.16,
+   "score": 1.0,
+   "s0": 58.22,
+   "e0": 59.36
+  },
+  {
+   "i": 19,
+   "text": "[sighs, brave] Fine. Lock me in. If the message changes while I'm in here... then you'll know it's not me.",
+   "s": 60.0,
+   "e": 64.8,
+   "score": 1.0,
+   "s0": 59.88,
+   "e0": 65.0
+  },
+  {
+   "i": 20,
+   "text": "[thinking, whispering] The scratches went all the way down. Like someone small was locked in here... trying to get out.",
+   "s": 65.22,
+   "e": 69.96,
+   "score": 1.0,
+   "s0": 65.1,
+   "e0": 70.16
+  },
+  {
+   "i": 21,
+   "text": "[thinking, whispering] At the very bottom, really small, someone had carved a name. P... I... P.",
+   "s": 70.38,
+   "e": 76.26,
+   "score": 1.0,
+   "s0": 70.26,
+   "e0": 76.46
+  },
+  {
+   "i": 22,
+   "text": "[whispering, terrified] Something just touched my foot.",
+   "s": 76.86,
+   "e": 78.1,
+   "score": 1.0,
+   "s0": 76.74,
+   "e0": 78.3
+  },
+  {
+   "i": 23,
+   "text": "[banging on the door, screaming] Tessa! TESSA! Let me out!",
+   "s": 78.7,
+   "e": 80.76,
+   "score": 1.0,
+   "s0": 78.58,
+   "e0": 80.96
+  },
+  {
+   "i": 24,
+   "text": "[panicked] Where's Milo?!",
+   "s": 81.06,
+   "e": 81.64,
+   "score": 1.0,
+   "s0": 80.94,
+   "e0": 81.84
+  },
+  {
+   "i": 25,
+   "text": "[thinking, terrified whisper] For one second... in the window... Pip didn't have a face.",
+   "s": 82.12,
+   "e": 85.72,
+   "score": 1.0,
+   "s0": 82.0,
+   "e0": 85.92
+  },
+  {
+   "i": 26,
+   "text": "[thinking, slowly, scared] I tried to remember the drive up. Uncle Ray's truck. Five of us squished in the back... [shaky breath] I couldn't remember Pip in the truck.",
+   "s": 86.36,
+   "e": 93.18,
+   "score": 1.0,
+   "s0": 86.24,
+   "e0": 93.38
+  },
+  {
+   "i": 27,
+   "text": "[urgent] Jada, your phone. Now.",
+   "s": 93.66,
+   "e": 95.04,
+   "score": 1.0,
+   "s0": 93.54,
+   "e0": 95.24
+  },
+  {
+   "i": 28,
+   "text": "[whispering, panicked] No. Milo's gone. We played Telephone and something\u2014",
+   "s": 95.48,
+   "e": 98.7,
+   "score": 1.0,
+   "s0": 95.36,
+   "e0": 98.9
+  },
+  {
+   "i": 29,
+   "text": "[whispering] Tessa... Jada... Ben... and Pip.",
+   "s": 99.24,
+   "e": 102.02,
+   "score": 1.0,
+   "s0": 99.12,
+   "e0": 102.449
+  },
+  {
+   "i": 30,
+   "text": "[confused, scared] What? Little Pip. Our cousin. She's seven.",
+   "s": 102.6,
+   "e": 105.48,
+   "score": 1.0,
+   "s0": 102.581,
+   "e0": 105.68
+  },
+  {
+   "i": 31,
+   "text": "[thinking, whispering, horrified] Same raincoat. Same lantern.",
+   "s": 106.08,
+   "e": 107.9,
+   "score": 1.0,
+   "s0": 105.96,
+   "e0": 108.1
+  },
+  {
+   "i": 32,
+   "text": "[thinking, slowly] It loved the game. It never broke the rules. Pip always said: whatever you hear, you pass it on. The first one can say anything... [realizing] but the last one has to say exactly what they heard. Out loud.",
+   "s": 108.46,
+   "e": 120.44,
+   "score": 0.97,
+   "s0": 108.34,
+   "e0": 120.64
+  },
+  {
+   "i": 33,
+   "text": "[steady, brave] Okay, Pip. One last game. But I pick the line.",
+   "s": 121.0,
+   "e": 124.2,
+   "score": 0.9,
+   "s0": 120.88,
+   "e0": 124.4
+  },
+  {
+   "i": 34,
+   "text": "[firm] I go first. Then Tessa, Jada, Ben... and Pip goes last.",
+   "s": 124.62,
+   "e": 128.82,
+   "score": 0.91,
+   "s0": 124.5,
+   "e0": 129.082
+  },
+  {
+   "i": 35,
+   "text": "[cold, firm] Your rules, Pip. No changing it.",
+   "s": 129.34,
+   "e": 131.3,
+   "score": 0.83,
+   "s0": 129.281,
+   "e0": 131.5
+  },
+  {
+   "i": 36,
+   "text": "[cold, firm] That's the rule. Whatever you hear, you pass it on. You said it.",
+   "s": 131.64,
+   "e": 135.36,
+   "score": 1.0,
+   "s0": 131.52,
+   "e0": 135.56
+  },
+  {
+   "i": 37,
+   "text": "[whispering, intense] Pip isn't real. Give Milo back.",
+   "s": 136.06,
+   "e": 138.06,
+   "score": 0.83,
+   "s0": 135.94,
+   "e0": 138.26
+  },
+  {
+   "i": 38,
+   "text": "[shouting] Say it! Out loud! That's the game!",
+   "s": 138.48,
+   "e": 140.76,
+   "score": 1.0,
+   "s0": 138.36,
+   "e0": 140.96
+  },
+  {
+   "i": 39,
+   "text": "[straining, shouting] Grab his hand! PULL!",
+   "s": 141.24,
+   "e": 142.42,
+   "score": 1.0,
+   "s0": 141.12,
+   "e0": 142.62
+  },
+  {
+   "i": 40,
+   "text": "[out of breath] Five.",
+   "s": 143.26,
+   "e": 143.68,
+   "score": 1.0,
+   "s0": 143.14,
+   "e0": 143.88
+  },
+  {
+   "i": 41,
+   "text": "[quiet] Uncle Ray... who was Pip?",
+   "s": 144.6,
+   "e": 146.02,
+   "score": 1.0,
+   "s0": 144.48,
+   "e0": 146.22
+  },
+  {
+   "i": 42,
+   "text": "[tired] ...Long story.",
+   "s": 146.74,
+   "e": 147.5,
+   "score": 1.0,
+   "s0": 146.62,
+   "e0": 147.7
+  },
+  {
+   "i": 43,
+   "text": "[slowly, scared] ...Mom. Who's Pip?",
+   "s": 148.2,
+   "e": 149.64,
+   "score": 1.0,
+   "s0": 148.08,
+   "e0": 149.84
+  }
+ ],
+ "TESSA_a": [
+  {
+   "i": 0,
+   "text": "[smug] Obviously.",
+   "s": 0.0,
+   "e": 0.96,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 1.206
+  },
+  {
+   "i": 1,
+   "text": "[annoyed] Pip, Telephone's for babies.",
+   "s": 1.68,
+   "e": 3.2,
+   "score": 1.0,
+   "s0": 1.428,
+   "e0": 3.583
+  },
+  {
+   "i": 2,
+   "text": "[sighs] Fine. One round. Line up.",
+   "s": 4.32,
+   "e": 6.56,
+   "score": 1.0,
+   "s0": 3.798,
+   "e0": 6.648
+  },
+  {
+   "i": 3,
+   "text": "[whispering] One of you isn't real.",
+   "s": 7.0,
+   "e": 8.16,
+   "score": 1.0,
+   "s0": 6.955,
+   "e0": 8.379
+  },
+  {
+   "i": 4,
+   "text": "[serious] Somebody changed it.",
+   "s": 8.7,
+   "e": 9.94,
+   "score": 1.0,
+   "s0": 8.639,
+   "e0": 10.14
+  },
+  {
+   "i": 5,
+   "text": "[unsure] Fine. New line.",
+   "s": 10.2,
+   "e": 11.36,
+   "score": 1.0,
+   "s0": 10.138,
+   "e0": 11.575
+  },
+  {
+   "i": 6,
+   "text": "[whispering] Sam is real.",
+   "s": 11.96,
+   "e": 12.7,
+   "score": 1.0,
+   "s0": 11.763,
+   "e0": 12.87
+  },
+  {
+   "i": 7,
+   "text": "[confused] That's not what I said. I said \"Sam is real.\"",
+   "s": 13.08,
+   "e": 15.76,
+   "score": 1.0,
+   "s0": 12.96,
+   "e0": 15.931
+  },
+  {
+   "i": 8,
+   "text": "[nervous laugh] It's just old kid stuff. Uncle Ray's cabin is like a hundred years old.",
+   "s": 16.52,
+   "e": 20.62,
+   "score": 1.0,
+   "s0": 16.072,
+   "e0": 20.74
+  },
+  {
+   "i": 9,
+   "text": "[calling after her] Pip, take a flashlight\u2014",
+   "s": 20.92,
+   "e": 22.08,
+   "score": 1.0,
+   "s0": 20.888,
+   "e0": 22.28
+  },
+  {
+   "i": 10,
+   "text": "[scared, firm] Rule three. Never open the door for a voice from the game.",
+   "s": 22.62,
+   "e": 25.76,
+   "score": 1.0,
+   "s0": 22.5,
+   "e0": 25.924
+  },
+  {
+   "i": 11,
+   "text": "[serious, scared] Okay. Something is in here with us. And it's one of you two.",
+   "s": 26.14,
+   "e": 29.82,
+   "score": 1.0,
+   "s0": 26.097,
+   "e0": 29.82
+  },
+  {
+   "i": 12,
+   "text": "[firm] It changed after Sam the first time. And after Milo the second time.",
+   "s": 29.82,
+   "e": 34.3,
+   "score": 1.0,
+   "s0": 29.82,
+   "e0": 34.417
+  },
+  {
+   "i": 13,
+   "text": "[serious] Whoever gets the most votes goes in the closet. Until Uncle Ray gets back.",
+   "s": 34.62,
+   "e": 38.72,
+   "score": 1.0,
+   "s0": 34.567,
+   "e0": 38.8
+  },
+  {
+   "i": 14,
+   "text": "[serious] Hands up for Milo... [pause] Hands up for Sam.",
+   "s": 38.8,
+   "e": 41.24,
+   "score": 1.0,
+   "s0": 38.796,
+   "e0": 41.397
+  },
+  {
+   "i": 15,
+   "text": "[counting slowly, then terrified] One... two... three... four?",
+   "s": 41.84,
+   "e": 45.06,
+   "score": 1.0,
+   "s0": 41.637,
+   "e0": 45.29
+  },
+  {
+   "i": 16,
+   "text": "[shaking] It's a tie.",
+   "s": 45.48,
+   "e": 46.22,
+   "score": 1.0,
+   "s0": 45.36,
+   "e0": 46.46
+  },
+  {
+   "i": 17,
+   "text": "[cold] Deal.",
+   "s": 46.86,
+   "e": 46.86,
+   "score": 1.0,
+   "s0": 46.616,
+   "e0": 47.133
+  },
+  {
+   "i": 18,
+   "text": "[muffled, through a door] Okay. Another round. Pip, you start.",
+   "s": 47.42,
+   "e": 50.0,
+   "score": 1.0,
+   "s0": 47.33,
+   "e0": 50.171
+  },
+  {
+   "i": 19,
+   "text": "[crying, shaking] The lantern went out... and when it came back... he was just gone.",
+   "s": 50.36,
+   "e": 54.46,
+   "score": 1.0,
+   "s0": 50.324,
+   "e0": 54.721
+  },
+  {
+   "i": 20,
+   "text": "[backing away, scared] Pip... who are you?",
+   "s": 55.08,
+   "e": 56.48,
+   "score": 1.0,
+   "s0": 54.885,
+   "e0": 56.667
+  },
+  {
+   "i": 21,
+   "text": "[calling from far away, echoing] Sam! Over here!",
+   "s": 57.0,
+   "e": 58.2,
+   "score": 1.0,
+   "s0": 56.91,
+   "e0": 58.495
+  },
+  {
+   "i": 22,
+   "text": "[shaky whisper] Pip isn't real. Give Milo back.",
+   "s": 58.64,
+   "e": 61.08,
+   "score": 1.0,
+   "s0": 58.52,
+   "e0": 61.28
+  },
+  {
+   "i": 23,
+   "text": "[screaming, straining] I've got him!",
+   "s": 61.52,
+   "e": 62.34,
+   "score": 1.0,
+   "s0": 61.4,
+   "e0": 62.508
+  },
+  {
+   "i": 24,
+   "text": "[crying with relief] Milo!",
+   "s": 63.5,
+   "e": 64.06,
+   "score": 1.0,
+   "s0": 62.643,
+   "e0": 64.06
+  },
+  {
+   "i": 25,
+   "text": "[shaky] One.",
+   "s": 64.06,
+   "e": 64.38,
+   "score": 1.0,
+   "s0": 64.06,
+   "e0": 64.58
+  }
+ ],
+ "TESSA_b": [
+  {
+   "i": 0,
+   "text": "[shaky, to the door] If you're really Sam... what did we whisper in the first game?",
+   "s": 0.0,
+   "e": 4.06,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 4.265
+  },
+  {
+   "i": 1,
+   "text": "[whispering, terrified] Nobody breathe.",
+   "s": 5.12,
+   "e": 5.74,
+   "score": 1.0,
+   "s0": 4.683,
+   "e0": 6.118
+  },
+  {
+   "i": 2,
+   "text": "[screaming, straining] He's slipping! I can't hold him!",
+   "s": 6.46,
+   "e": 8.56,
+   "score": 1.0,
+   "s0": 6.373,
+   "e0": 8.772
+  }
+ ],
+ "MILO": [
+  {
+   "i": 0,
+   "text": "[joking] What if it's a pizza guy?",
+   "s": 0.0,
+   "e": 1.58,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 1.78
+  },
+  {
+   "i": 1,
+   "text": "[sarcastic] Great. So we just sit in the dark and stare at each other?",
+   "s": 2.32,
+   "e": 4.98,
+   "score": 1.0,
+   "s0": 2.2,
+   "e0": 5.18
+  },
+  {
+   "i": 2,
+   "text": "[startled] Whoa. Where'd you get that lantern?",
+   "s": 5.56,
+   "e": 7.04,
+   "score": 1.0,
+   "s0": 5.44,
+   "e0": 7.4
+  },
+  {
+   "i": 3,
+   "text": "[giggling, whispering] One of you isn't real.",
+   "s": 8.32,
+   "e": 9.72,
+   "score": 1.0,
+   "s0": 7.682,
+   "e0": 9.931
+  },
+  {
+   "i": 4,
+   "text": "[confused] Pizza? How do you get \"one of you isn't real\" from pizza?",
+   "s": 10.32,
+   "e": 13.78,
+   "score": 1.0,
+   "s0": 10.2,
+   "e0": 14.103
+  },
+  {
+   "i": 5,
+   "text": "[whispering] Sam is real.",
+   "s": 14.66,
+   "e": 15.38,
+   "score": 1.0,
+   "s0": 14.416,
+   "e0": 15.58
+  },
+  {
+   "i": 6,
+   "text": "[defensive, angry] I did NOT! I said it exactly!",
+   "s": 15.92,
+   "e": 17.86,
+   "score": 1.0,
+   "s0": 15.8,
+   "e0": 18.375
+  },
+  {
+   "i": 7,
+   "text": "[nervous] Okay, that's not creepy at all.",
+   "s": 18.66,
+   "e": 20.4,
+   "score": 1.0,
+   "s0": 18.54,
+   "e0": 20.486
+  },
+  {
+   "i": 8,
+   "text": "[scared] Sam... why are you outside?",
+   "s": 21.12,
+   "e": 22.68,
+   "score": 1.0,
+   "s0": 20.864,
+   "e0": 22.88
+  },
+  {
+   "i": 9,
+   "text": "[freaking out] How does it know that?!",
+   "s": 23.2,
+   "e": 24.2,
+   "score": 1.0,
+   "s0": 23.08,
+   "e0": 24.4
+  },
+  {
+   "i": 10,
+   "text": "[shocked] Me?!",
+   "s": 24.58,
+   "e": 24.96,
+   "score": 1.0,
+   "s0": 24.46,
+   "e0": 25.16
+  },
+  {
+   "i": 11,
+   "text": "[panicking] Did everybody see that?!",
+   "s": 25.38,
+   "e": 26.46,
+   "score": 1.0,
+   "s0": 25.26,
+   "e0": 26.66
+  },
+  {
+   "i": 12,
+   "text": "[pleading] Sam, come on, man. You know it's not me.",
+   "s": 26.84,
+   "e": 28.96,
+   "score": 1.0,
+   "s0": 26.72,
+   "e0": 28.96
+  },
+  {
+   "i": 13,
+   "text": "[muffled, confused] Wait... why is your hand so cold\u2014 [screams]",
+   "s": 28.96,
+   "e": 31.54,
+   "score": 1.0,
+   "s0": 28.96,
+   "e0": 32.797
+  },
+  {
+   "i": 14,
+   "text": "[muffled, weak, echoing] Guys... help me... it's so cold down here...",
+   "s": 33.0,
+   "e": 36.2,
+   "score": 1.0,
+   "s0": 32.947,
+   "e0": 36.4
+  },
+  {
+   "i": 15,
+   "text": "[gasping, coughing, terrified] Guys?! It pulled me down! There was a whole lake under there!",
+   "s": 38.0,
+   "e": 41.92,
+   "score": 1.0,
+   "s0": 37.88,
+   "e0": 42.203
+  },
+  {
+   "i": 16,
+   "text": "[shaky] Four.",
+   "s": 42.44,
+   "e": 42.92,
+   "score": 1.0,
+   "s0": 42.32,
+   "e0": 43.214
+  },
+  {
+   "i": 17,
+   "text": "[shivering, quiet] So... she's gone now. Right?",
+   "s": 43.6,
+   "e": 45.82,
+   "score": 1.0,
+   "s0": 43.599,
+   "e0": 46.064
+  }
+ ],
+ "JADA": [
+  {
+   "i": 0,
+   "text": "[worried] My phone's at nine percent.",
+   "s": 0.0,
+   "e": 2.04,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 2.355
+  },
+  {
+   "i": 1,
+   "text": "[whispering] One of you... isn't real.",
+   "s": 3.06,
+   "e": 4.98,
+   "score": 1.0,
+   "s0": 2.94,
+   "e0": 5.255
+  },
+  {
+   "i": 2,
+   "text": "[thinking] It changed right at the start. Pip said it to... Sam.",
+   "s": 5.94,
+   "e": 9.88,
+   "score": 1.0,
+   "s0": 5.812,
+   "e0": 10.156
+  },
+  {
+   "i": 3,
+   "text": "[whispering] Sam is real.",
+   "s": 10.54,
+   "e": 11.8,
+   "score": 1.0,
+   "s0": 10.525,
+   "e0": 12.054
+  },
+  {
+   "i": 4,
+   "text": "[suspicious] Hold on. Last time it changed right after\u2014",
+   "s": 12.76,
+   "e": 16.16,
+   "score": 1.0,
+   "s0": 12.603,
+   "e0": 16.259
+  },
+  {
+   "i": 5,
+   "text": "[scared] Guys... look at the closet door.",
+   "s": 16.68,
+   "e": 18.78,
+   "score": 1.0,
+   "s0": 16.583,
+   "e0": 19.028
+  },
+  {
+   "i": 6,
+   "text": "[reading slowly, scared] \"Never play Telephone in the dark. It learns every voice that whispers. Never open the door for a voice from the game.\"",
+   "s": 19.74,
+   "e": 28.78,
+   "score": 1.0,
+   "s0": 19.556,
+   "e0": 28.78
+  },
+  {
+   "i": 7,
+   "text": "[scared] But which one is from the game?",
+   "s": 28.78,
+   "e": 31.24,
+   "score": 1.0,
+   "s0": 28.78,
+   "e0": 31.504
+  },
+  {
+   "i": 8,
+   "text": "[whispering, scared] It heard us. It's been listening the whole time.",
+   "s": 32.04,
+   "e": 35.24,
+   "score": 0.89,
+   "s0": 31.953,
+   "e0": 35.412
+  },
+  {
+   "i": 9,
+   "text": "[whispering, scared] That hand is way too small to be Sam's.",
+   "s": 35.96,
+   "e": 38.98,
+   "score": 1.0,
+   "s0": 35.885,
+   "e0": 39.18
+  },
+  {
+   "i": 10,
+   "text": "[suspicious] Pip... why is your hair wet?",
+   "s": 39.6,
+   "e": 41.5,
+   "score": 1.0,
+   "s0": 39.334,
+   "e0": 41.731
+  },
+  {
+   "i": 11,
+   "text": "[whispering, horrified] The right number? [pause] Wait... why were we ever six?",
+   "s": 42.28,
+   "e": 46.64,
+   "score": 1.0,
+   "s0": 42.16,
+   "e0": 46.982
+  },
+  {
+   "i": 12,
+   "text": "[shaky] Play it.",
+   "s": 47.46,
+   "e": 48.24,
+   "score": 1.0,
+   "s0": 47.427,
+   "e0": 48.44
+  },
+  {
+   "i": 13,
+   "text": "[shaky] It's at two percent.",
+   "s": 48.72,
+   "e": 50.08,
+   "score": 1.0,
+   "s0": 48.6,
+   "e0": 50.127
+  },
+  {
+   "i": 14,
+   "text": "[whispering, realizing] It was always right after Pip. Every time the message changed... Pip was right before it.",
+   "s": 50.08,
+   "e": 56.8,
+   "score": 1.0,
+   "s0": 50.08,
+   "e0": 56.862
+  },
+  {
+   "i": 15,
+   "text": "[whispering] Pip isn't real. Give Milo back.",
+   "s": 56.8,
+   "e": 60.22,
+   "score": 1.0,
+   "s0": 56.8,
+   "e0": 60.42
+  },
+  {
+   "i": 16,
+   "text": "[screaming] Something's still holding him!",
+   "s": 61.64,
+   "e": 63.22,
+   "score": 1.0,
+   "s0": 61.52,
+   "e0": 63.395
+  },
+  {
+   "i": 17,
+   "text": "[shaky] Two.",
+   "s": 63.78,
+   "e": 64.12,
+   "score": 1.0,
+   "s0": 63.775,
+   "e0": 64.439
+  }
+ ],
+ "BEN": [
+  {
+   "i": 0,
+   "text": "[quiet, flat] Mine's dead.",
+   "s": 0.0,
+   "e": 0.92,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 1.089
+  },
+  {
+   "i": 1,
+   "text": "[out loud, unsure] One of you isn't real?",
+   "s": 1.68,
+   "e": 2.9,
+   "score": 1.0,
+   "s0": 1.56,
+   "e0": 3.072
+  },
+  {
+   "i": 2,
+   "text": "[shaky whisper] Sam... is next.",
+   "s": 3.94,
+   "e": 5.1,
+   "score": 1.0,
+   "s0": 3.672,
+   "e0": 5.309
+  },
+  {
+   "i": 3,
+   "text": "[quietly, scared] Then why is it scratched from the inside?",
+   "s": 5.82,
+   "e": 7.86,
+   "score": 1.0,
+   "s0": 5.7,
+   "e0": 8.112
+  },
+  {
+   "i": 4,
+   "text": "[whispering] Sam... what's out there?",
+   "s": 8.66,
+   "e": 10.64,
+   "score": 1.0,
+   "s0": 8.666,
+   "e0": 10.84
+  },
+  {
+   "i": 5,
+   "text": "[quiet, shaky] Milo's phone... it was recording.",
+   "s": 11.46,
+   "e": 13.2,
+   "score": 1.0,
+   "s0": 11.245,
+   "e0": 13.441
+  },
+  {
+   "i": 6,
+   "text": "[whispering, horrified] The floor... it turned into water.",
+   "s": 13.82,
+   "e": 16.0,
+   "score": 1.0,
+   "s0": 13.7,
+   "e0": 16.262
+  },
+  {
+   "i": 7,
+   "text": "[crying, terrified] I wanna go home!",
+   "s": 16.68,
+   "e": 17.88,
+   "score": 1.0,
+   "s0": 16.59,
+   "e0": 18.205
+  },
+  {
+   "i": 8,
+   "text": "[scared but brave, whispering] Pip isn't real... Give Milo back.",
+   "s": 18.66,
+   "e": 20.68,
+   "score": 1.0,
+   "s0": 18.563,
+   "e0": 20.876
+  },
+  {
+   "i": 9,
+   "text": "[brave, shouting] Game's over, Pip! LET HIM GO!",
+   "s": 21.5,
+   "e": 23.24,
+   "score": 0.83,
+   "s0": 21.224,
+   "e0": 23.497
+  },
+  {
+   "i": 10,
+   "text": "[quiet] Three.",
+   "s": 23.88,
+   "e": 24.28,
+   "score": 1.0,
+   "s0": 23.76,
+   "e0": 24.54
+  }
+ ],
+ "PIP": [
+  {
+   "i": 0,
+   "text": "[sweet, a little strange] It was here. It's always been here.",
+   "s": 0.0,
+   "e": 2.42,
+   "score": 1.0,
+   "s0": 0,
+   "e0": 2.459
+  },
+  {
+   "i": 1,
+   "text": "[excited, sweet] Let's play Telephone!",
+   "s": 2.92,
+   "e": 3.64,
+   "score": 1.0,
+   "s0": 2.645,
+   "e0": 3.84
+  },
+  {
+   "i": 2,
+   "text": "[begging, cute] Pleeease? I'll go first!",
+   "s": 5.1,
+   "e": 5.74,
+   "score": 0.75,
+   "s0": 4.98,
+   "e0": 5.923
+  },
+  {
+   "i": 3,
+   "text": "[sweet, serious] Ready? No changing it. Whatever you hear, you pass it on. That's the rule.",
+   "s": 6.3,
+   "e": 10.64,
+   "score": 1.0,
+   "s0": 6.286,
+   "e0": 10.79
+  },
+  {
+   "i": 4,
+   "text": "[sweet, then a bit cold] And nobody's allowed to stop the game. Not until I say it's over.",
+   "s": 11.16,
+   "e": 14.3,
+   "score": 1.0,
+   "s0": 11.161,
+   "e0": 14.45
+  },
+  {
+   "i": 5,
+   "text": "[cold, slow whisper] One of you isn't real.",
+   "s": 15.02,
+   "e": 16.22,
+   "score": 1.0,
+   "s0": 14.9,
+   "e0": 16.43
+  },
+  {
+   "i": 6,
+   "text": "[gasps, upset] That's NOT what I said! I said \"I love pizza\"!",
+   "s": 17.02,
+   "e": 20.1,
+   "score": 1.0,
+   "s0": 16.799,
+   "e0": 20.434
+  },
+  {
+   "i": 7,
+   "text": "[sniffles, sad] I said pizza...",
+   "s": 21.16,
+   "e": 22.32,
+   "score": 1.0,
+   "s0": 21.154,
+   "e0": 22.627
+  },
+  {
+   "i": 8,
+   "text": "[cold whisper] Sam is next.",
+   "s": 23.02,
+   "e": 23.86,
+   "score": 1.0,
+   "s0": 23.013,
+   "e0": 24.134
+  },
+  {
+   "i": 9,
+   "text": "[quickly, pointing] Milo said it weird! He said it to me weird!",
+   "s": 24.52,
+   "e": 26.7,
+   "score": 1.0,
+   "s0": 24.287,
+   "e0": 26.961
+  },
+  {
+   "i": 10,
+   "text": "[sweet] I have to pee.",
+   "s": 27.16,
+   "e": 27.98,
+   "score": 1.0,
+   "s0": 27.04,
+   "e0": 28.24
+  },
+  {
+   "i": 11,
+   "text": "[sweet, innocent] I washed my hands.",
+   "s": 28.48,
+   "e": 29.36,
+   "score": 1.0,
+   "s0": 28.36,
+   "e0": 29.36
+  },
+  {
+   "i": 12,
+   "text": "[excited, clapping] We should vote! Like on TV!",
+   "s": 29.36,
+   "e": 31.56,
+   "score": 1.0,
+   "s0": 29.36,
+   "e0": 31.76
+  },
+  {
+   "i": 13,
+   "text": "[muffled, excited] Yay!",
+   "s": 32.22,
+   "e": 32.72,
+   "score": 1.0,
+   "s0": 32.1,
+   "e0": 33.036
+  },
+  {
+   "i": 14,
+   "text": "[creepy whisper, very close] Your turn, Sam. Pass it on... [giggles] \"Only five left.\"",
+   "s": 33.28,
+   "e": 37.86,
+   "score": 1.0,
+   "s0": 33.16,
+   "e0": 38.167
+  },
+  {
+   "i": 15,
+   "text": "[sweet, smiling] See? Now we're the right number.",
+   "s": 38.58,
+   "e": 40.22,
+   "score": 1.0,
+   "s0": 38.417,
+   "e0": 40.457
+  },
+  {
+   "i": 16,
+   "text": "[sweet, then creepy] Wanna play again?",
+   "s": 40.8,
+   "e": 41.5,
+   "score": 1.0,
+   "s0": 40.762,
+   "e0": 41.714
+  },
+  {
+   "i": 17,
+   "text": "[sweet] I'm your cousin. I've always been your cousin.",
+   "s": 42.08,
+   "e": 44.62,
+   "score": 1.0,
+   "s0": 41.96,
+   "e0": 44.781
+  },
+  {
+   "i": 18,
+   "text": "[sing-song, slow, creepy] Ten... nine... eight... I can hear you breathing...",
+   "s": 45.4,
+   "e": 49.62,
+   "score": 1.0,
+   "s0": 45.261,
+   "e0": 50.033
+  },
+  {
+   "i": 19,
+   "text": "[sing-song, whispering] Seven... six... five. [giggles] Five. That's a good number.",
+   "s": 50.68,
+   "e": 55.76,
+   "score": 1.0,
+   "s0": 50.354,
+   "e0": 55.959
+  },
+  {
+   "i": 20,
+   "text": "[sweet, very close, then cold] One more game. Or I pick who's next.",
+   "s": 56.38,
+   "e": 58.76,
+   "score": 1.0,
+   "s0": 56.383,
+   "e0": 58.76
+  },
+  {
+   "i": 21,
+   "text": "[giggles] Okay!",
+   "s": 58.76,
+   "e": 60.0,
+   "score": 1.0,
+   "s0": 58.76,
+   "e0": 60.269
+  },
+  {
+   "i": 22,
+   "text": "[hesitant, quiet] ...Last?",
+   "s": 60.74,
+   "e": 61.08,
+   "score": 1.0,
+   "s0": 60.749,
+   "e0": 61.467
+  },
+  {
+   "i": 23,
+   "text": "[angry, voice dropping low] No. I always go first.",
+   "s": 61.8,
+   "e": 63.84,
+   "score": 1.0,
+   "s0": 61.78,
+   "e0": 64.053
+  },
+  {
+   "i": 24,
+   "text": "[slowly, unhappy] ...Okay.",
+   "s": 64.6,
+   "e": 64.94,
+   "score": 1.0,
+   "s0": 64.481,
+   "e0": 65.244
+  },
+  {
+   "i": 25,
+   "text": "[struggling, flat] That's... not... fair...",
+   "s": 65.64,
+   "e": 67.24,
+   "score": 1.0,
+   "s0": 65.52,
+   "e0": 67.457
+  },
+  {
+   "i": 26,
+   "text": "[slow, voice cracking, getting louder] Pip... isn't... real. [screaming] Give... Milo... BACK!",
+   "s": 68.12,
+   "e": 71.76,
+   "score": 1.0,
+   "s0": 67.924,
+   "e0": 72.041
+  },
+  {
+   "i": 27,
+   "text": "[sweet whisper] Wanna play Telephone?",
+   "s": 72.48,
+   "e": 73.12,
+   "score": 1.0,
+   "s0": 72.471,
+   "e0": 73.489
+  }
+ ],
+ "RAY": [
+  {
+   "i": 0,
+   "text": "[calm, in a hurry] Alright. The storm knocked the power out, and the generator's out of gas. The station's twenty minutes away. Tessa, you're in charge.",
+   "s": 0.0,
+   "e": 7.1,
+   "score": 0.91,
+   "s0": 0,
+   "e0": 7.3
+  },
+  {
+   "i": 1,
+   "text": "[serious] Stay inside. Don't open the door for anybody. I've got a key. [pause, darker] And nobody goes near the lake.",
+   "s": 7.72,
+   "e": 13.44,
+   "score": 1.0,
+   "s0": 7.6,
+   "e0": 13.636
+  },
+  {
+   "i": 2,
+   "text": "[dry] Milo. Nobody delivers out here.",
+   "s": 14.24,
+   "e": 16.34,
+   "score": 1.0,
+   "s0": 14.116,
+   "e0": 16.54
+  },
+  {
+   "i": 3,
+   "text": "[on the phone, cheerful] Hey, kiddo! The road's flooded, I'm stuck at the gas station. Everything okay?",
+   "s": 16.82,
+   "e": 20.44,
+   "score": 1.0,
+   "s0": 16.573,
+   "e0": 20.693
+  },
+  {
+   "i": 4,
+   "text": "[suddenly serious] You played WHAT? In the dark? [pause] Sam, listen to me. Who's with you right now? Say every name.",
+   "s": 21.3,
+   "e": 27.82,
+   "score": 1.0,
+   "s0": 21.116,
+   "e0": 27.946
+  },
+  {
+   "i": 5,
+   "text": "[long pause, quietly] Sam... there's no Pip.",
+   "s": 28.48,
+   "e": 30.38,
+   "score": 1.0,
+   "s0": 28.36,
+   "e0": 30.6
+  },
+  {
+   "i": 6,
+   "text": "[urgent, scared] I dropped off FIVE kids. You, Tessa, Milo, Jada and Ben. There is no Pip in this family. [pause, quietly] Not anymore. [shaky] The girl in the old photo on the wall... she went down to the lake in 1974 and never came back. [urgent] Get away from her. Don't let her whisper to you\u2014",
+   "s": 31.04,
+   "e": 47.8,
+   "score": 1.0,
+   "s0": 30.84,
+   "e0": 48.0
+  },
+  {
+   "i": 7,
+   "text": "[out of breath, urgent] Count off. Now.",
+   "s": 48.56,
+   "e": 49.64,
+   "score": 1.0,
+   "s0": 48.44,
+   "e0": 49.868
+  },
+  {
+   "i": 8,
+   "text": "[relieved sigh] Five. Good. [firm] Nobody ever plays Telephone in this cabin again.",
+   "s": 50.78,
+   "e": 54.8,
+   "score": 1.0,
+   "s0": 50.142,
+   "e0": 55.019
+  },
+  {
+   "i": 9,
+   "text": "[long pause, quiet, sad] My big sister. She loved that game more than anything. [pause] After that summer, my dad scratched the rules into that closet door... so nobody would ever play it again.",
+   "s": 55.58,
+   "e": 65.42,
+   "score": 1.0,
+   "s0": 55.46,
+   "e0": 65.577
+  },
+  {
+   "i": 10,
+   "text": "[quietly, looking at the floor] ...Let's go home.",
+   "s": 66.36,
+   "e": 67.28,
+   "score": 1.0,
+   "s0": 66.215,
+   "e0": 67.48
+  }
+ ]
+}
