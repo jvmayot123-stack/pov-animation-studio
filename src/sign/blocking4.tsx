@@ -1,5 +1,6 @@
 import React from 'react';
-import {KidLook, KidPose, armIK, headCenter, eyePoint, handWorld, Part} from './Kid';
+import * as THREE from 'three';
+import {KidLook, KidPose, HandAim, armIK, headCenter, eyePoint, handWorld, gripWorld, handQuat, Part} from './Kid';
 import {LEO, MIA, AVA, OWEN, STILLWELL, extraLook} from './cast';
 import {Actor, Frame} from './types';
 import {V3, lerp, clamp01, ease, ramp, win, lerp3, mono, hash, nz, faceTo, wrapPi, rotY, addv, subv, scalev, dist2} from './kit';
@@ -69,6 +70,21 @@ const ik = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, target: V3, open =
 	const r = armIK(look, pos, p, side, target);
 	return side > 0 ? {...p, armL: r.arm, elbowL: r.elbow, openL: open} : {...p, armR: r.arm, elbowR: r.elbow, openR: open};
 };
+// IK that lands the middle of the grip (not the wrist) on the target; extra sets grip size / hand aim first
+const ikGrip = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, target: V3, open: number, extra: Partial<KidPose>): KidPose => {
+	let q: KidPose = {...p, ...extra};
+	let wt = target;
+	for (let i = 0; i < 3; i++) {
+		q = ik(look, pos, q, side, wt, open);
+		wt = subv(target, subv(gripWorld(look, pos, q, side), handWorld(look, pos, q, side)));
+	}
+	return q;
+};
+// hold a pole upright: thumb side up, palm facing in toward the body, fingers pointing forward
+const poleAim = (yaw: number, side: 1 | -1, k = 1): HandAim => ({f: rotY([0, 0, 1], yaw), n: rotY([side > 0 ? -1 : 1, 0, 0], yaw), k});
+// world rotation that stands a prop's long (y) axis along the hand's grip axis
+const X90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+const inHandQ = (look: KidLook, p: KidPose, side: 1 | -1) => handQuat(look, p, side).multiply(X90);
 const blinkAt = (t: number, seed: number) => {
 	const per = 2.6 + hash(seed) * 2.2;
 	const u = ((t + hash(seed * 3.3) * per) % per) / per;
@@ -220,8 +236,8 @@ const swSpeed = (t: number) => Math.abs(tab(swTable().dist, t + 0.05) - tab(swTa
 // =====================================================================
 // small props
 // =====================================================================
-const Inhaler: React.FC<{p: V3; r?: V3}> = ({p, r = [0, 0, 0]}) => (
-	<group position={p} rotation={r}>
+const Inhaler: React.FC<{p: V3; r?: V3; q?: THREE.Quaternion}> = ({p, r = [0, 0, 0], q}) => (
+	<group position={p} rotation={q ? undefined : r} quaternion={q}>
 		<Part g={G.rbox(0.032, 0.062, 0.026, 0.008, 2)} c="#2f7fe0" ink={0.004} />
 		<Part g={G.rbox(0.03, 0.022, 0.034, 0.007, 2)} c="#2f7fe0" p={[0, -0.03, 0.022]} ink={0.004} />
 		<Part g={G.cyl(0.012, 0.012, 0.05, 10)} c="#d9dde3" p={[0, 0.045, 0]} ink={0.003} />
@@ -300,7 +316,8 @@ const crowdPose = (c: CrowdKid, t0: number): {pos: V3; pose: KidPose; umbP?: V3}
 	if (c.umb) {
 		const target = addv(pos, rotY([0.12, 1.12, 0.2], bodyYaw));
 		pose = ik(c.look, pos, pose, 1, target, 0.1);
-		umbP = subv(handWorld(c.look, pos, pose, 1), [0, 0.25, 0]);
+		pose = {...pose, gripL: 0.01, aimL: poleAim(bodyYaw, 1)};
+		umbP = subv(gripWorld(c.look, pos, pose, 1), [0, 0.25, 0]);
 	}
 	return {pos, pose, umbP};
 };
@@ -368,17 +385,19 @@ export const frameAt = (t: number): Frame => {
 	if (t < FZ + 0.5) {
 		const hand = addv(swP, rotY([-0.3, 1.6 - 0.04 * Math.sin(t * 0.8), 0.14], swRot));
 		sw = ik(STILLWELL, swP, sw, -1, hand, 0.0);
-		signP = subv(handWorld(STILLWELL, swP, sw, -1), [0, 0.5, 0]);
+		sw = {...sw, gripR: 0.018, aimR: poleAim(swRot, -1)};
+		signP = subv(gripWorld(STILLWELL, swP, sw, -1), [0, 0.5, 0]);
 	} else if (raw.kneel > 0.01) {
 		const plant = addv(swP, rotY([-0.42, 0, 0.12], swRot));
-		sw = ik(STILLWELL, swP, sw, -1, [plant[0], 0.62 + 0.25 * (1 - raw.kneel), plant[2]], 0.0);
+		sw = ikGrip(STILLWELL, swP, sw, -1, [plant[0], 0.62 + 0.25 * (1 - raw.kneel), plant[2]], 0.0, {gripR: 0.018, aimR: poleAim(swRot, -1)});
 		signP = plant;
 	} else {
 		const lower = ease((t - (FZ + 0.5)) / 0.8);
 		const hi = addv(swP, rotY([-0.3, 1.6, 0.14], swRot));
 		const lo = addv(swP, rotY([-0.33, 0.82 + 0.02 * Math.sin(swPh), 0.08], swRot));
 		sw = ik(STILLWELL, swP, sw, -1, lerp3(hi, lo, lower), 0.0);
-		signP = subv(handWorld(STILLWELL, swP, sw, -1), [0, lerp(0.5, 0.64, lower), 0]);
+		sw = {...sw, gripR: 0.018, aimR: poleAim(swRot + 0.25 * lower, -1)};
+		signP = subv(gripWorld(STILLWELL, swP, sw, -1), [0, lerp(0.5, 0.64, lower), 0]);
 		signP[1] = Math.max(0.01, signP[1]);
 		signYaw = swRot + 0.25 * lower;
 	}
@@ -400,13 +419,15 @@ export const frameAt = (t: number): Frame => {
 		const hold = addv(swP, rotY([0.24, 0.9, 0.2], swRot));
 		const offer: V3 = addv(lh, [-0.16, -0.1, 0.2]);
 		sw = ik(STILLWELL, swP, sw, 1, lerp3(hold, offer, show), 0.2);
-		const hp = handWorld(STILLWELL, swP, sw, 1);
-		[-1.5, -0.5, 0.5, 1.5].forEach((k, i) => heroExtra.push(<Badge key={'bd' + i} p={addv(hp, rotY([k * 0.035, 0.05 + Math.abs(k) * -0.008 + 0.004 * Math.sin(t * 7 + i), 0.04], swRot))} r={[0.2, swRot + k * 0.18, k * 0.12]} s={0.85} />));
+		sw = {...sw, gripL: 0.008};
+		const hp = gripWorld(STILLWELL, swP, sw, 1);
+		[-1.5, -0.5, 0.5, 1.5].forEach((k, i) => heroExtra.push(<Badge key={'bd' + i} p={addv(hp, rotY([k * 0.03, 0.045 + Math.abs(k) * -0.008 + 0.004 * Math.sin(t * 7 + i), 0.012], swRot))} r={[0.2, swRot + k * 0.18, k * 0.12]} s={0.85} />));
 		tg.BADGES = addv(hp, [0, 0.05, 0]);
 	}
 	// ---------------- the inhaler ----------------
 	let inhP: V3 | null = null;
 	let inhR: V3 = [0, 0, 0];
+	let inhQ: THREE.Quaternion | undefined;
 
 	// ---------------- the four kids ----------------
 	const actors: Actor[] = [];
@@ -578,15 +599,21 @@ export const frameAt = (t: number): Frame => {
 		const d = subv(b, a);
 		const dl = Math.hypot(d[0], d[2]) || 1;
 		const u: V3 = [d[0] / dl, 0, d[2] / dl];
-		let gap = 0.04;
+		let gap = 0.025;
 		if (k === 0) gap += 0.045 * win(t, T('w:M4-02:hand') - 0.2, T('w:L4-04:got'), 0.5) * (0.6 + 0.4 * Math.sin(t * 3));
-		const ja = subv(J, scalev(u, gap));
-		const jb = addv(J, scalev(u, gap));
+		// real hand-holding: the left kid's hand in front, palm turned back; the right kid's behind, palm forward;
+		// palms together, fingers angled across and wrapped round the edge of the other hand
+		const fw: V3 = [-u[2], 0, u[0]];
+		const ja = addv(subv(J, scalev(u, gap)), scalev(fw, 0.013));
+		const jb = subv(addv(J, scalev(u, gap)), scalev(fw, 0.013));
+		const hk = ease(hold);
 		// before the grab the arms are where the acting put them
 		const ha = handWorld(LOOKS[k], pos[k], poses[k], 1);
 		const hb = handWorld(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1);
-		poses[k] = ik(LOOKS[k], pos[k], poses[k], 1, lerp3(ha, ja, ease(hold)), 0.35);
-		poses[k + 1] = ik(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1, lerp3(hb, jb, ease(hold)), 0.35);
+		poses[k] = ik(LOOKS[k], pos[k], poses[k], 1, lerp3(ha, ja, hk), lerp(0.35, 0.22, hk));
+		poses[k + 1] = ik(LOOKS[k + 1], pos[k + 1], poses[k + 1], -1, lerp3(hb, jb, hk), lerp(0.35, 0.22, hk));
+		poses[k].aimL = {f: [u[0] * 0.62, -0.78, u[2] * 0.62], n: scalev(fw, -1), k: hk};
+		poses[k + 1].aimR = {f: [-u[0] * 0.62, -0.78, -u[2] * 0.62], n: fw, k: hk};
 		if (k === 0) tg.HANDS1 = J;
 		if (k === 1) tg.HANDS2 = J;
 	}
@@ -602,10 +629,9 @@ export const frameAt = (t: number): Frame => {
 	// Owen's left hand clutches his inhaler (Ava's left reaches back for him after the fall)
 	if (t < FALL.s + 0.12) {
 		const chest = addv(pos[3], rotY([0.1, 0.9, 0.17], yaws[3]));
-		poses[3] = ik(OWEN, pos[3], poses[3], 1, chest, 0.2);
-		const hp = handWorld(OWEN, pos[3], poses[3], 1);
-		inhP = addv(hp, rotY([0, 0.02, 0.035], yaws[3]));
-		inhR = [0.3, yaws[3], 0];
+		poses[3] = ikGrip(OWEN, pos[3], poses[3], 1, chest, 0.15, {gripL: 0.016});
+		inhP = gripWorld(OWEN, pos[3], poses[3], 1);
+		inhQ = inHandQ(OWEN, poses[3], 1);
 	} else {
 		// it flies out of his hand, lands, skids... until she picks it up
 		const t0 = FALL.s + 0.12;
@@ -633,33 +659,38 @@ export const frameAt = (t: number): Frame => {
 				const kt: V3 = [face[0] + (toHer[0] / l) * near, 0.5 + 0.03 * Math.sin(t * 1.4), face[2] + (toHer[2] / l) * near];
 				target = lerp3(carry, kt, raw.kneel);
 			}
-			target = lerp3(target, addv(INH_END, [0, 0.05, 0]), ease((raw.crouch - 0.15) / 0.7));
-			sw = ik(STILLWELL, swP, sw, 1, target, 0.15);
-			const hp = handWorld(STILLWELL, swP, sw, 1);
-			// the grab: the inhaler slides the last few centimetres into her fingers and turns upright
+			target = lerp3(target, addv(INH_END, [0, 0.022, 0]), ease((raw.crouch - 0.15) / 0.7));
+			sw = ikGrip(STILLWELL, swP, sw, 1, target, 0.15, {gripL: 0.016});
+			const hp = gripWorld(STILLWELL, swP, sw, 1);
+			// the grab: the inhaler slides the last few centimetres into her fingers and turns to lie in the grip
 			const grab = ease((t - (PICK_T + 0.45)) / 0.25);
-			inhP = lerp3(INH_END, addv(hp, [0, 0.04, 0]), grab);
-			const r0: V3 = [Math.PI / 2, 2.1 + 1.5, 0];
-			const r1y = r0[1] + wrapPi(swRot + Math.PI - r0[1]);
-			inhR = [lerp(r0[0], 0.2, grab), lerp(r0[1], r1y, grab), 0];
+			inhP = lerp3(INH_END, hp, grab);
+			const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 2.1 + 1.5, 0));
+			inhQ = q0.slerp(inHandQ(STILLWELL, sw, 1), grab);
 		}
 	}
 	// pick-up: her arm reaches down to the inhaler on the road (eased in from wherever the arm was)
 	if (t >= PICK_T - 0.15 && t < PICK_T + 0.45) {
-		const cur = handWorld(STILLWELL, swP, sw, 1);
-		sw = ik(STILLWELL, swP, sw, 1, lerp3(cur, addv(INH_END, [0, 0.05, 0]), ease((t - (PICK_T - 0.15)) / 0.4)), 0.6);
+		const cur = gripWorld(STILLWELL, swP, {...sw, gripL: 0.016}, 1);
+		const u = ease((t - (PICK_T - 0.15)) / 0.4);
+		sw = ikGrip(STILLWELL, swP, sw, 1, lerp3(cur, addv(INH_END, [0, 0.022, 0]), u), lerp(0.6, 0.25, ease((t - (PICK_T + 0.2)) / 0.25)), {gripL: 0.016});
 	}
 	// Owen on the road: both hands on the asphalt, the right one sweeping for the inhaler
 	if (t >= FALL.s) {
 		const p3 = pos[3];
 		const u = ease(clamp01((t - FALL.s - 0.1) / 0.35));
 		const sweep = win(t, T('O4-02') - 0.3, KNEEL.s + 1, 0.5);
-		const lH: V3 = [p3[0] + 0.15, 0.05, p3[2] + 0.42];
-		const rH: V3 = [p3[0] - 0.15 + 0.1 * sweep * Math.sin(t * 2.3), 0.05, p3[2] + 0.42 + 0.08 * sweep * Math.sin(t * 1.7 + 1)];
+		const lH: V3 = [p3[0] + 0.15, 0.024, p3[2] + 0.42];
+		const rH: V3 = [p3[0] - 0.15 + 0.1 * sweep * Math.sin(t * 2.3), 0.024, p3[2] + 0.42 + 0.08 * sweep * Math.sin(t * 1.7 + 1)];
 		const curL = handWorld(OWEN, p3, poses[3], 1);
 		const curR = handWorld(OWEN, p3, poses[3], -1);
 		poses[3] = ik(OWEN, p3, poses[3], 1, lerp3(curL, lH, u), 0.9);
 		poses[3] = ik(OWEN, p3, poses[3], -1, lerp3(curR, rH, u), 0.9);
+		// palms flat on the asphalt, fingers forward and a little out
+		const fy = poses[3].rotY ?? yaws[3];
+		poses[3].aimL = {f: rotY([0.25, 0, 1], fy), n: [0, -1, 0], k: u};
+		poses[3].aimR = {f: rotY([-0.25, 0, 1], fy), n: [0, -1, 0], k: u};
+		poses[3].fingersR = [undefined, 0.9 - 0.25 * sweep * (0.5 + 0.5 * Math.sin(t * 4.1)), undefined, undefined, undefined];
 		// Ava's free hand reaches back toward the sound
 		const reach = win(t, T('A4-02') - 0.3, CARD.s + 1, 0.4);
 		if (reach > 0) {
@@ -682,7 +713,7 @@ export const frameAt = (t: number): Frame => {
 	tg.CROWD = [-1.5, 1.0, -3.0];
 	tg.OWENHANDS = [pos[3][0], 0.1, pos[3][2] + 0.42];
 	if (inhP) {
-		heroExtra.push(<Inhaler key="inh" p={inhP} r={inhR} />);
+		heroExtra.push(<Inhaler key="inh" p={inhP} r={inhR} q={inhQ} />);
 		tg.INHALER = inhP;
 	}
 	// her breath, cold, right in their faces

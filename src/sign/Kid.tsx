@@ -2,6 +2,7 @@ import React, {createContext, useContext} from 'react';
 import * as THREE from 'three';
 import {G, ink, mat} from './toon';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {V3, clamp01, lerp, rotX, rotY, wrapPi} from './kit';
 
 // ===========================================================================
@@ -58,6 +59,14 @@ export type KidPose = {
 	twistR?: number;
 	openL?: number; // 0 fist .. 1 open hand
 	openR?: number;
+	gripL?: number; // radius (m) of something held: the fingers and thumb wrap round it
+	gripR?: number;
+	aimL?: HandAim; // turn the hand toward world directions (fingers f, palm normal n), blended by k
+	aimR?: HandAim;
+	rollL?: number; // forearm roll: + turns the palm backward / down (pronation)
+	rollR?: number;
+	fingersL?: (number | undefined)[]; // per-finger open override [thumb, index, middle, ring, pinky]
+	fingersR?: (number | undefined)[];
 	armSwing?: boolean;
 	blink?: number; // 1 = shut
 	squeeze?: number; // eyes screwed shut (fear)
@@ -73,6 +82,7 @@ export type KidPose = {
 	shiver?: number;
 	dip?: number; // on all fours: chest lower so straight arms reach the ground
 };
+export type HandAim = {f: V3; n: V3; k: number};
 export const HeroCtx = createContext(false);
 export const NoCastCtx = createContext(false);
 export const LowCtx = createContext(false);
@@ -238,16 +248,16 @@ export const armIK = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, target: 
 
 // ------------------------- parts -------------------------
 // every visible part = toon mesh + black ink hull. Characters get heavy ink like the long form.
-type PartProps = {g: THREE.BufferGeometry; c: string; ink?: number | false; p?: V3; r?: V3; s?: V3 | number; shadow?: boolean; order?: THREE.EulerOrder; flat?: boolean; maxPx?: number; sheen?: boolean};
-export const Part: React.FC<PartProps> = ({g, c, ink: w = 0.011, p, r, s, shadow = true, order, flat, maxPx, sheen}) => {
+type PartProps = {g: THREE.BufferGeometry; c: string; ink?: number | false; p?: V3; r?: V3; q?: THREE.Quaternion; s?: V3 | number; shadow?: boolean; order?: THREE.EulerOrder; flat?: boolean; minPx?: number; maxPx?: number; sheen?: boolean};
+export const Part: React.FC<PartProps> = ({g, c, ink: w = 0.011, p, r, q, s, shadow = true, order, flat, minPx, maxPx, sheen}) => {
 	const hero = useContext(HeroCtx);
 	const low = useContext(LowCtx);
 	const nocast = useContext(NoCastCtx);
 	const sc: V3 | undefined = s === undefined ? undefined : typeof s === 'number' ? [s, s, s] : s;
 	return (
-		<group position={p} rotation={r ? new THREE.Euler(r[0], r[1], r[2], order ?? 'XYZ') : undefined} scale={sc}>
+		<group position={p} rotation={r && !q ? new THREE.Euler(r[0], r[1], r[2], order ?? 'XYZ') : undefined} quaternion={q} scale={sc}>
 			<mesh geometry={g} material={mat(c, {hero, flat, sheen})} castShadow={shadow && !low && !nocast} receiveShadow={!low} />
-			{w ? <mesh geometry={g} material={ink(w * 1.9, low ? 2.2 : 3.6, low ? 6 : maxPx ?? 14, '#0c0c10')} /> : null}
+			{w ? <mesh geometry={g} material={ink(w * 1.9, low ? Math.min(2.2, minPx ?? 2.2) : minPx ?? 3.6, low ? Math.min(6, maxPx ?? 6) : maxPx ?? 14, '#0c0c10')} /> : null}
 		</group>
 	);
 };
@@ -719,13 +729,242 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 		</group>
 	);
 };
-// a plain ball hand, like the Grandma's Games / Part 3 cast (no fingers)
-const Hand: React.FC<{look: KidLook; side: 1 | -1; open: number}> = ({look}) => {
+// ------------------------- hands: palm, four fingers and a thumb -------------------------
+// Sized from the body (k = 1 kid, 1.15 adult) so every hand fits its sleeve: the palm is as wide as the
+// cuff, the middle finger a little shorter than the palm, fingers chubby like the rest of the cartoon.
+// Hand space: origin at the wrist, fingers point -y, the thumb is on the +z side, the palm faces -side*x
+// (toward the body when the arm hangs), the back of the hand faces +side*x.
+export const handDims = (look: KidLook) => {
+	const k = (look.adult ? 1.15 : 1) * 1.12;
+	const ad = look.adult ? 1 : 0;
+	const gl = look.gloves ? 1 : 0;
+	return {
+		k,
+		pw: 0.07 * k, // palm width across the knuckles
+		pt: 0.029 * k * (1 + 0.06 * gl), // palm thickness
+		pl: 0.058 * k * (1 + 0.05 * ad), // wrist to knuckles
+		y0: 0.006 * k, // top of the palm (just inside the cuff)
+		fr: 0.0092 * k * (1 - 0.05 * ad + 0.07 * gl), // finger radius
+		fl: [0.047, 0.053, 0.049, 0.038].map((x) => x * k * (1 + 0.07 * ad)), // index .. pinky, knuckle to last joint
+		tr: 0.0106 * k * (1 - 0.04 * ad + 0.07 * gl), // thumb radius
+		tl: [0.022, 0.021, 0.018].map((x) => x * k * (1 + 0.05 * ad)), // thumb: base bone, first and last joint
+	};
+};
+type HDims = ReturnType<typeof handDims>;
+const SEG = [0.46, 0.31, 0.23];
+const KZ = [0.375, 0.125, -0.125, -0.375];
+const KY = [0.955, 0.985, 0.96, 0.9];
+const SPREAD = [-0.13, -0.03, 0.07, 0.18];
+const A_OPEN = [0.06, 0.08, 0.05];
+const A_REL = [0.42, 0.62, 0.36];
+const A_FIST = [1.5, 1.75, 1.05];
+type HV = [number, number, number];
+const hadd = (a: HV, b: HV, k = 1): HV => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const hnorm = (a: HV): HV => {
+	const l = Math.hypot(a[0], a[1], a[2]) || 1;
+	return [a[0] / l, a[1] / l, a[2] / l];
+};
+const hdot = (a: HV, b: HV) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const hcross = (a: HV, b: HV): HV => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// bend direction d toward the pad side (-b) by th, keeping the frame orthonormal
+const bend = (d: HV, b: HV, th: number): [HV, HV] => {
+	const c = Math.cos(th);
+	const s = Math.sin(th);
+	return [
+		[d[0] * c - b[0] * s, d[1] * c - b[1] * s, d[2] * c - b[2] * s],
+		[b[0] * c + d[0] * s, b[1] * c + d[1] * s, b[2] * c + d[2] * s],
+	];
+};
+// finger joint angles [knuckle, middle, tip]: open 1 / relaxed 0.4 / fist 0, or wrapped round a held object
+const fingerAngles = (o: number, j: number, grip: number, H: HDims): number[] => {
+	const cas = j / 3; // the pinky curls a little more than the index (natural cascade)
+	const rel = A_REL.map((a, i) => a + cas * [0.1, 0.12, 0.06][i]);
+	const opn = A_OPEN.map((a, i) => a + cas * [0.04, 0.05, 0.02][i]);
+	if (grip > 0) {
+		// each bone is a chord of a circle round the object
+		const Rc = grip + H.fr * 1.05;
+		const al = SEG.map((f) => 2 * Math.asin(Math.min(1, (f * H.fl[j]) / (2 * Rc))));
+		const g = [al[0] / 2 + 0.1, (al[0] + al[1]) / 2, (al[1] + al[2]) / 2];
+		return o <= 0.4 ? g : g.map((a, i) => lerp(a, opn[i], (o - 0.4) / 0.6));
+	}
+	if (o >= 0.4) return rel.map((a, i) => lerp(a, opn[i], (o - 0.4) / 0.6));
+	return A_FIST.map((a, i) => lerp(a, rel[i], o / 0.4));
+};
+type HSeg = {a: HV; b: HV; r: number; f: number}; // f: finger 0 thumb .. 4 pinky
+type HNail = {p: HV; d: HV; b: HV; s: HV};
+// the whole hand pose in hand space
+export const handShape = (look: KidLook, p: KidPose, side: 1 | -1) => {
+	const H = handDims(look);
+	const o0 = clamp01((side > 0 ? p.openL : p.openR) ?? 0.35);
+	const grip = (side > 0 ? p.gripL : p.gripR) ?? 0;
+	const fo = (side > 0 ? p.fingersL : p.fingersR) ?? [];
+	const sx = -side; // the palm faces sx * x
+	const segs: HSeg[] = [];
+	const nails: HNail[] = [];
+	for (let j = 0; j < 4; j++) {
+		const o = clamp01(fo[j + 1] ?? o0);
+		const ang = fingerAngles(o, j, grip, H);
+		const phi = SPREAD[j] * (0.3 + 0.7 * clamp01((o - 0.4) / 0.6)) * (grip > 0 ? 0.3 : 1);
+		let pt: HV = [sx * H.pt * 0.06, H.y0 - H.pl * KY[j], H.pw * KZ[j] * 0.98];
+		let d: HV = [0, -Math.cos(phi), -Math.sin(phi)];
+		let b: HV = [-sx, 0, 0];
+		const r0 = H.fr * [1.0, 1.04, 1.0, 0.9][j];
+		for (let k = 0; k < 3; k++) {
+			[d, b] = bend(d, b, ang[k]);
+			const L = SEG[k] * H.fl[j];
+			const q = hadd(pt, d, L);
+			const r = r0 * [1, 0.95, 0.9][k];
+			segs.push({a: pt, b: q, r, f: j + 1});
+			if (k === 2) nails.push({p: hadd(hadd(pt, d, L * 0.66), b, r * 0.8), d, b, s: [r * 0.74, L * 0.46 + r * 0.25, r * 0.3]});
+			pt = q;
+		}
+	}
+	// the thumb: base orientation and two joint bends per state
+	const ot = clamp01(fo[0] ?? o0);
+	type TS = {d: HV; b: HV; f: [number, number]};
+	const T_OPEN: TS = {d: [sx * 0.12, -0.6, 0.79], b: [-sx * 0.5, 0, 0.86], f: [0.04, 0.06]};
+	const T_REL: TS = {d: [sx * 0.36, -0.84, 0.36], b: [-sx * 0.3, 0, 0.95], f: [0.15, 0.22]};
+	const T_FIST: TS = {d: [sx * 0.69, -0.64, -0.3], b: [sx, 0, 0.15], f: [0.15, 0.32]};
+	const T_GRIP: TS = {d: [sx * 0.72, -0.62, -0.16], b: [sx * 0.55, 0, 0.83], f: [0.22, 0.32]};
+	const lo = grip > 0 ? T_GRIP : T_FIST;
+	const mixT = (a: TS, c: TS, u: number): TS => ({d: [lerp(a.d[0], c.d[0], u), lerp(a.d[1], c.d[1], u), lerp(a.d[2], c.d[2], u)], b: [lerp(a.b[0], c.b[0], u), lerp(a.b[1], c.b[1], u), lerp(a.b[2], c.b[2], u)], f: [lerp(a.f[0], c.f[0], u), lerp(a.f[1], c.f[1], u)]});
+	const ts = ot >= 0.4 ? mixT(T_REL, T_OPEN, (ot - 0.4) / 0.6) : mixT(lo, T_REL, ot / 0.4);
+	let d = hnorm(ts.d);
+	let b = hnorm(hadd(ts.b, d, -hdot(ts.b, d)));
+	let pt: HV = [sx * H.pt * 0.18, H.y0 - H.pl * 0.32, H.pw * 0.34];
+	const base = pt;
+	for (let k = 0; k < 3; k++) {
+		if (k > 0) [d, b] = bend(d, b, ts.f[k - 1]);
+		const L = H.tl[k];
+		const q = hadd(pt, d, L);
+		const r = H.tr * [1.2, 1, 0.94][k];
+		segs.push({a: pt, b: q, r, f: 0});
+		if (k === 2) nails.push({p: hadd(hadd(pt, d, L * 0.62), b, r * 0.8), d, b, s: [r * 0.78, L * 0.44 + r * 0.25, r * 0.3]});
+		pt = q;
+	}
+	return {H, segs, nails, thumbBase: base, sx};
+};
+// where a held object sits in hand space (centre of the curled fingers; the grip axis is hand z)
+export const gripLocal = (look: KidLook, p: KidPose, side: 1 | -1): V3 => {
+	const H = handDims(look);
+	const grip = ((side > 0 ? p.gripL : p.gripR) ?? 0) || 0.012;
+	const sx = -side;
+	const ky = H.y0 - H.pl * 0.97;
+	return [sx * (H.pt * 0.06 + grip + H.fr * 1.05), ky + 0.1 * grip, 0.002];
+};
+const Y_UP = new THREE.Vector3(0, 1, 0);
+// world rotation of the forearm frame at the wrist (same chain as the scene graph)
+const forearmQ = (look: KidLook, p: KidPose, side: 1 | -1, r: Rig) => {
+	const arm = (side > 0 ? p.armL : p.armR) ?? [0.04, 0.05];
+	const e = (side > 0 ? p.elbowL : p.elbowR) ?? 0.28;
+	const tw = (side > 0 ? p.twistL : p.twistR) ?? 0;
+	const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.rotY ?? 0, 0));
+	q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(r.L, r.tw, p.sideLean ?? 0, 'XYZ')));
+	q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-arm[0], 0, side * arm[1], 'ZYX')));
+	q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tw, 0)));
+	q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-e, 0, 0)));
+	return q;
+};
+// the hand's rotation inside the forearm: roll, then an optional aim at world directions
+const handLocalQ = (look: KidLook, p: KidPose, side: 1 | -1, r: Rig) => {
+	const roll = (side > 0 ? p.rollL : p.rollR) ?? 0;
+	const q = new THREE.Quaternion().setFromAxisAngle(Y_UP, -side * roll);
+	const aim = side > 0 ? p.aimL : p.aimR;
+	if (aim && aim.k > 0.001) {
+		const f = hnorm(aim.f as HV);
+		const n = hnorm(hadd(aim.n as HV, f, -hdot(aim.n as HV, f)));
+		// hand basis in world: x = -side*n, y = -f, z = x cross y
+		const X = new THREE.Vector3(-side * n[0], -side * n[1], -side * n[2]);
+		const Y = new THREE.Vector3(-f[0], -f[1], -f[2]);
+		const Z = new THREE.Vector3().crossVectors(X, Y);
+		const w = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+		const loc = forearmQ(look, p, side, r).invert().multiply(w);
+		q.slerp(loc, clamp01(aim.k));
+	}
+	return q;
+};
+// a point given in hand space -> world (matches the rendered hand exactly)
+export const handPoint = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, local: V3, scale = 1): V3 => {
+	const r = rigOf(look, p);
+	const wr = handWorld(look, pos, p, side, scale);
+	const fq = forearmQ(look, p, side, r);
+	const hq = fq.clone().multiply(handLocalQ(look, p, side, r));
+	const off = new THREE.Vector3(0, r.D.armR * 0.05, 0).applyQuaternion(fq);
+	const v = new THREE.Vector3(local[0], local[1], local[2]).applyQuaternion(hq);
+	return [wr[0] + (off.x + v.x) * scale, wr[1] + (off.y + v.y) * scale, wr[2] + (off.z + v.z) * scale];
+};
+// world rotation of the hand (for props held in it)
+export const handQuat = (look: KidLook, p: KidPose, side: 1 | -1) => {
+	const r = rigOf(look, p);
+	return forearmQ(look, p, side, r).multiply(handLocalQ(look, p, side, r));
+};
+export const gripWorld = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, scale = 1): V3 => handPoint(look, pos, p, side, gripLocal(look, p, side), scale);
+// tapered palm: narrower and a touch thicker at the wrist
+const palmGeo = (H: HDims) =>
+	G.shape(`palm${H.pw.toFixed(4)}|${H.pt.toFixed(4)}|${H.pl.toFixed(4)}`, () => {
+		const geo = new RoundedBoxGeometry(H.pt, H.pl, H.pw, 3, Math.min(H.pt * 0.46, H.pw * 0.2));
+		const pos = geo.attributes.position;
+		for (let i = 0; i < pos.count; i++) {
+			const yn = clamp01(pos.getY(i) / H.pl + 0.5); // 0 knuckles .. 1 wrist
+			pos.setX(i, pos.getX(i) * lerp(0.9, 1.06, yn));
+			pos.setZ(i, pos.getZ(i) * lerp(1.0, 0.8, yn));
+		}
+		geo.computeVertexNormals();
+		return geo;
+	});
+const segQ = (a: HV, b: HV) => {
+	const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+	return new THREE.Quaternion().setFromUnitVectors(Y_UP, d);
+};
+const Hand: React.FC<{look: KidLook; p: KidPose; side: 1 | -1; q: THREE.Quaternion}> = ({look, p, side, q}) => {
 	const low = useContext(LowCtx);
-	const D = dims(look);
-	const h = D.hand;
+	const {H, segs, nails, sx} = handShape(look, p, side);
 	const c = look.gloves ?? look.skin;
-	return <Part g={G.sphere(h, low ? 12 : 22)} c={c} p={[0, -h * 0.85, 0]} ink={h * 0.09} />;
+	const nailC = mix(look.skin, '#ffd6cf', 0.45);
+	return (
+		<group quaternion={q}>
+			{/* wrist filler (hidden in the cuff unless the wrist bends) */}
+			<Part g={G.sphere(1, low ? 8 : 14)} c={c} p={[0, H.y0 * 0.2, 0]} s={[H.pt * 0.55, H.pl * 0.22, H.pw * 0.36]} ink={false} shadow={false} />
+			<Part g={palmGeo(H)} c={c} p={[0, H.y0 - H.pl / 2, 0]} ink={0.006} minPx={1.5} maxPx={6} />
+			{!low ? (
+				<>
+					{/* thumb muscle and the pad under the little finger */}
+					<Part g={G.sphere(1, 16)} c={c} p={[sx * H.pt * 0.26, H.y0 - H.pl * 0.46, H.pw * 0.2]} s={[H.pt * 0.4, H.pl * 0.34, H.pw * 0.24]} ink={false} />
+					<Part g={G.sphere(1, 14)} c={c} p={[sx * H.pt * 0.2, H.y0 - H.pl * 0.52, -H.pw * 0.27]} s={[H.pt * 0.36, H.pl * 0.36, H.pw * 0.2]} ink={false} />
+				</>
+			) : null}
+			{segs.map((sg, i) =>
+				low && sg.f > 0 ? null : (
+					<Part
+						key={i}
+						g={G.capsule(sg.r, Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1], sg.b[2] - sg.a[2]), low ? 6 : 14)}
+						c={c}
+						p={[(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2, (sg.a[2] + sg.b[2]) / 2]}
+						q={segQ(sg.a, sg.b)}
+						ink={low ? false : 0.0035}
+						minPx={1.1}
+						maxPx={4.5}
+						shadow={!low}
+					/>
+				),
+			)}
+			{low
+				? // far kids: one stub per finger from the knuckle to the fingertip
+				  [0, 1, 2, 3].map((j) => {
+						const a = segs[j * 3].a;
+						const b = segs[j * 3 + 2].b;
+						return <Part key={'lf' + j} g={G.capsule(segs[j * 3].r, Math.max(0.001, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), 6)} c={c} p={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} q={segQ(a, b)} ink={false} shadow={false} />;
+				  })
+				: null}
+			{!low && !look.gloves
+				? nails.map((n, i) => {
+						const X = new THREE.Vector3(...hcross(n.d, n.b));
+						const qq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new THREE.Vector3(...n.d), new THREE.Vector3(...n.b)));
+						return <Part key={'n' + i} g={G.sphere(1, 10)} c={nailC} p={n.p} q={qq} s={n.s} ink={false} shadow={false} />;
+				  })
+				: null}
+		</group>
+	);
 };
 const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side}) => {
 	const D = dims(look);
@@ -733,7 +972,6 @@ const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side
 	const arm = (side > 0 ? p.armL : p.armR) ?? [0.04, 0.05];
 	const e = (side > 0 ? p.elbowL : p.elbowR) ?? 0.28;
 	const tw = (side > 0 ? p.twistL : p.twistR) ?? 0;
-	const open = (side > 0 ? p.openL : p.openR) ?? 0.35;
 	const c = look.top;
 	const r = D.armR;
 	const W = 0.014;
@@ -746,12 +984,12 @@ const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side
 				{!low ? [0, 1].map((i) => <Part key={'cr' + i} g={G.torus(r * 0.55, r * 0.05, 1.1, 10)} c={shade(c, 0.74)} ink={false} shadow={false} p={[0, -D.upper + r * (0.25 + i * 0.32), r * 0.97]} r={[0, 0, -Math.PI / 2 - 0.55]} />) : null}
 				<group position={[0, -D.upper, 0]} rotation={[-e, 0, 0]}>
 					<Part g={G.sphere(r * 1.07, low ? 8 : 24)} c={c} ink={W * 0.6} />
-					<Part g={G.capsule(r * 0.95, D.fore - r * 0.9, low ? 8 : 28)} c={c} p={[0, -D.fore / 2 + r * 0.05, 0]} ink={W} />
+					<Part g={G.capsule(r * 0.95, D.fore - r * 1.5, low ? 8 : 28)} c={c} p={[0, -D.fore / 2 + r * 0.35, 0]} ink={W} />
 					{/* knitted rib cuff */}
 					<Part g={G.cyl(r * 1.0, r * 0.98, r * 0.55, low ? 8 : 28)} c={look.vest ? '#f2f2ee' : shade(c, 0.86)} p={[0, -D.fore + r * 0.3, 0]} ink={W * 0.8} />
 					{!low ? <Part g={cuffRib(r * 1.0, r * 0.46, 16)} c={shade(look.vest ? '#f2f2ee' : c, look.vest ? 0.86 : 0.74)} p={[0, -D.fore + r * 0.3, 0]} ink={false} shadow={false} /> : null}
 					<group position={[0, -D.fore + r * 0.05, 0]}>
-						<Hand look={look} side={side} open={open} />
+						<Hand look={look} p={p} side={side} q={handLocalQ(look, p, side, rigOf(look, p))} />
 					</group>
 				</group>
 			</group>
