@@ -27,9 +27,9 @@ const SHOTS: Shot4[] = [
 	// Mia: "there's three hundred kids out here!"
 	{t: T('M4-01') - 0.1, k: 'cu', who: 'MIA', side: 0.9, d: 1.0, dy: 0.03, fov: 40},
 	{t: W('M4-01', 'three') - 0.1, k: 'cam', pos: [3.0, 4.6, 0.7], tgt: [-0.4, 0.5, -5.0], pos2: [2.4, 4.9, 0.25], dur: 2.0, fov: 50, keep: true},
-	{t: W('M4-01', 'we') - 0.1, k: 'cam', pos: [1.3, 1.35, -1.75], tgt: [0.5, 1.12, -4.55], fov: 44, keep: true},
+	{t: W('M4-01', 'we') - 0.1, k: 'face', who: 'MIA', side: 0.75, d: 1.3, dy: 0.05, fov: 40},
 	// "Then we save who we can. Hold hands. Now."
-	{t: T('L4-02') - 0.1, k: 'cu', who: 'LEO', side: 0.3, d: 1.0, dy: 0.03, fov: 40},
+	{t: T('L4-02') - 0.1, k: 'cu', who: 'LEO', side: -0.45, d: 1.0, dy: 0.03, fov: 40},
 	{t: GRAB - 0.08, k: 'look', pos: [2.0, 1.35, -2.15], to: 'CHAIN', fov: 50},
 	{t: W('L4-02', 'now') - 0.08, k: 'face', who: 'STILL', side: 0.0, d: 1.5, dy: 0.1, fov: 40},
 	// TWEEEEEET
@@ -86,7 +86,7 @@ const SHOTS: Shot4[] = [
 	// slow footsteps, badges jingling: she picks up the inhaler and kneels beside him
 	{t: KNEEL.s - 0.02, k: 'cam', pos: [3.4, 1.45, 4.3], tgt: [1.5, 0.72, 2.4], fov: 52, keep: true},
 	{t: KNEEL.s + 0.7, k: 'look', pos: [3.0, 0.42, 1.25], to: 'STILLFACE+INHALER', fov: 50},
-	{t: KNEEL.s + 2.5, k: 'look', pos: [1.0, 0.8, 1.05], to: 'STILLFACE', fov: 50},
+	{t: KNEEL.s + 2.75, k: 'look', pos: [1.05, 1.3, 1.2], to: 'STILLFACE', fov: 50},
 	// "Here it is, sweetie. Just open your eyes... and take it."
 	{t: W('S4-04', 'just') - 0.1, k: 'look', pos: [1.22, 0.6, 1.95], to: 'STILLFACE', fov: 54},
 	// Owen's eyelids flutter...
