@@ -262,12 +262,13 @@ const SIGN_SEEN: V3 = [0.3, 2.85, 0.25];
 const crowdPose = (c: CrowdKid, t0: number): {pos: V3; pose: KidPose; umbP?: V3} => {
 	const t = Math.min(t0, FZ);
 	const go = BLOW + 0.3 + c.row * 0.14 + hash(c.i * 3.1) * 0.12;
-	// distance walked: accelerate to ~1 m/s
-	const d = t < go ? 0 : Math.max(0, (t - go) * 1.0 - 0.15 * (1 - Math.exp(-(t - go) / 0.15)));
+	// the rush at the whistle: a jog start, accelerating to ~1.15 m/s
+	const d = t < go ? 0 : Math.max(0, (t - go) * 1.15 - 0.17 * (1 - Math.exp(-(t - go) / 0.15)));
 	const z = c.z + d;
 	const pos: V3 = [c.x, groundY(z), z];
-	const st = d > 0 ? Math.min(1, (t - go) / 0.3) * 0.8 : 0;
-	const ph = c.ph0 + (d / 0.62) * Math.PI * 2;
+	const run = d > 0 ? ease(Math.min(1, (t - go) / 0.3)) : 0;
+	const st = run * 0.92;
+	const ph = c.ph0 + (d / 0.8) * Math.PI * 2;
 	const hc = headCenter(c.look, pos, {});
 	const yawTo = faceTo(hc, SIGN_SEEN);
 	const bodyYaw = d > 0 ? 0 : yawTo * 0.45;
@@ -284,8 +285,12 @@ const crowdPose = (c: CrowdKid, t0: number): {pos: V3; pose: KidPose; umbP?: V3}
 		pupil: [0, 0.25],
 		mouth: t0 >= FZ ? 'o' : 'line',
 		talk: t0 >= FZ ? 0.12 : chat,
-		lean: st * 0.08,
-		...swingArms(ph, st),
+		// jogging: body leans into the run, elbows bent ~90 degrees, arms pump opposite the legs
+		lean: run * 0.15,
+		armL: [-0.62 * st * Math.sin(ph) + 0.12 * run + 0.04, 0.08 + 0.04 * run],
+		armR: [0.62 * st * Math.sin(ph) + 0.12 * run + 0.04, 0.08 + 0.04 * run],
+		elbowL: 0.32 + run * (0.95 + 0.25 * Math.max(0, -Math.sin(ph))),
+		elbowR: 0.32 + run * (0.95 + 0.25 * Math.max(0, Math.sin(ph))),
 	};
 	let umbP: V3 | undefined;
 	if (c.umb) {
