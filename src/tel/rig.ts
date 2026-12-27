@@ -1,0 +1,540 @@
+import {KidLook, KidPose, HandAim, armIK, headCenter, handWorld, gripWorld, rigOf} from '../sign/Kid';
+import {V3, lerp, clamp01, ease, lerp3, hash, nz, faceTo, wrapPi, rotY, rotX, addv, subv, scalev, dist2, lenv} from '../sign/kit';
+import {talkOf, shapeOf, nodOf, lineOf, speakEmo} from './plan';
+
+// =====================================================================
+// The acting rig: every character is a list of timed keys (walk here, sit, look at her, cup Sam's ear,
+// scared face...). Fields persist until a later key changes them; changes blend smoothly. Walking and
+// running animate on their own from the distance covered. Everything is a pure function of t.
+// =====================================================================
+export type Post = 'stand' | 'sit' | 'kneel' | 'crouch' | 'fours';
+export type Emo = 'calm' | 'smile' | 'grin' | 'worried' | 'scared' | 'terror' | 'angry' | 'shock' | 'sad' | 'sly' | 'creepy' | 'pout' | 'focus' | 'bored' | 'cry' | 'relief';
+export type ArmK = 'rest' | 'lap' | 'hug' | 'mouth' | 'raise' | 'point' | 'cup' | 'phone' | 'lantern' | 'lanternUp' | 'reach' | 'grab' | 'push' | 'bang' | 'brace' | 'ear' | 'cross' | 'run' | 'hips' | 'wave' | 'hold' | 'plead' | 'none';
+export type Tgt = string | V3; // an actor key ('SAM'), an actor part ('SAM.ear', 'SAM.chest'), a named point, or a world point
+export type Arm = {k: ArmK; at?: Tgt; open?: number; off?: V3};
+export type Key = {
+	t: number;
+	pos?: V3; // walk/run there, starting at t
+	run?: boolean;
+	dur?: number; // how long the move / change takes
+	back?: boolean; // back away (keep facing the way you were)
+	face?: Tgt | number; // body facing when not walking
+	post?: Post;
+	look?: Tgt | null; // head turns to it (null = straight ahead)
+	L?: Arm | ArmK;
+	R?: Arm | ArmK;
+	emo?: Emo;
+	lean?: number;
+	side?: number;
+	y?: number; // vertical offset (sinking into water)
+	hide?: boolean;
+};
+export type Cast = {key: string; look: KidLook; scale: number; keys: Key[]; still?: boolean};
+
+const WALK_V = 1.05;
+const RUN_V = 2.7;
+type Move = {t0: number; t1: number; a: V3; b: V3; run: boolean; back: boolean; s0: number};
+type Seg<T> = {t: number; v: T; prev: T; d: number};
+export type Compiled = {c: Cast; moves: Move[]; p0: V3; face: Seg<Tgt | number>[]; post: Seg<Post>[]; look: Seg<Tgt | null>[]; L: Seg<Arm>[]; R: Seg<Arm>[]; emo: Seg<Emo>[]; lean: Seg<number>[]; side: Seg<number>[]; y: Seg<number>[]; hide: {t: number; v: boolean}[]};
+const toArm = (a: Arm | ArmK): Arm => (typeof a === 'string' ? {k: a} : a);
+export const compile = (c: Cast): Compiled => {
+	const ks = [...c.keys].sort((a, b) => a.t - b.t);
+	const p0 = ks.find((k) => k.pos)?.pos ?? [0, 0, 0];
+	const moves: Move[] = [];
+	let cur = p0;
+	let sAcc = 0;
+	let first = true;
+	for (const k of ks) {
+		if (!k.pos) continue;
+		if (first) {
+			first = false;
+			cur = k.pos;
+			continue;
+		}
+		const d = dist2(cur, k.pos);
+		if (d < 1e-4) continue;
+		const v = k.run ? RUN_V : WALK_V;
+		const dur = k.dur ?? d / v + (k.run ? 0.35 : 0.25);
+		moves.push({t0: k.t, t1: k.t + dur, a: cur, b: k.pos, run: !!k.run, back: !!k.back, s0: sAcc});
+		sAcc += d;
+		cur = k.pos;
+	}
+	const seg = <T>(get: (k: Key) => T | undefined, init: T, dflt = 0.4): Seg<T>[] => {
+		const out: Seg<T>[] = [{t: -1e9, v: init, prev: init, d: 0}];
+		for (const k of ks) {
+			const v = get(k);
+			if (v === undefined) continue;
+			out.push({t: k.t, v, prev: out[out.length - 1].v, d: k.dur ?? dflt});
+		}
+		return out;
+	};
+	return {
+		c,
+		moves,
+		p0,
+		face: seg<Tgt | number>((k) => k.face, 0, 0.45),
+		post: seg<Post>((k) => k.post, 'stand', 0.7),
+		look: seg<Tgt | null>((k) => k.look, null, 0.28),
+		L: seg<Arm>((k) => (k.L ? toArm(k.L) : undefined), {k: 'rest'}, 0.35),
+		R: seg<Arm>((k) => (k.R ? toArm(k.R) : undefined), {k: 'rest'}, 0.35),
+		emo: seg<Emo>((k) => k.emo, 'calm', 0.3),
+		lean: seg<number>((k) => k.lean, 0, 0.5),
+		side: seg<number>((k) => k.side, 0, 0.5),
+		y: seg<number>((k) => k.y, 0, 0.5),
+		hide: ks.filter((k) => k.hide !== undefined).map((k) => ({t: k.t, v: !!k.hide})),
+	};
+};
+const segAt = <T>(s: Seg<T>[], t: number): {cur: Seg<T>; u: number} => {
+	let i = 0;
+	while (i + 1 < s.length && s[i + 1].t <= t) i++;
+	const cur = s[i];
+	return {cur, u: cur.d > 0 ? ease((t - cur.t) / cur.d) : 1};
+};
+const numAt = (s: Seg<number>[], t: number) => {
+	const {cur, u} = segAt(s, t);
+	return lerp(cur.prev, cur.v, u);
+};
+// where a character stands (moves only: no facing, so others can aim at it without recursion)
+export const posAt = (cc: Compiled, t: number): {p: V3; speed: number; dir: V3 | null; dist: number; run: boolean; back: boolean; moveU: number} => {
+	let p = cc.p0;
+	let dist = 0;
+	for (const m of cc.moves) {
+		const d = dist2(m.a, m.b);
+		if (t < m.t0) break;
+		if (t >= m.t1) {
+			p = m.b;
+			dist = m.s0 + d;
+			continue;
+		}
+		const u = (t - m.t0) / (m.t1 - m.t0);
+		// accelerate, cruise, decelerate (smootherstep keeps the feet from skating at the ends)
+		const e = u * u * u * (u * (u * 6 - 15) + 10);
+		const de = 30 * u * u * (u - 1) * (u - 1);
+		p = lerp3(m.a, m.b, e);
+		return {p, speed: (d * de) / (m.t1 - m.t0), dir: subv(m.b, m.a), dist: m.s0 + d * e, run: m.run, back: m.back, moveU: u};
+	}
+	return {p, speed: 0, dir: null, dist, run: false, back: false, moveU: 1};
+};
+// ---------------------------------------------------------------------
+// emotions -> face numbers (blended) + the resting mouth shape (switches)
+// ---------------------------------------------------------------------
+type Face = {brow: number; eye: number; grin: number; squeeze: number; shiver: number; roll: number; lid: number; mouth: KidPose['mouth']; tears: number};
+const EMO: Record<Emo, Face> = {
+	calm: {brow: 0, eye: 1, grin: 0, squeeze: 0, shiver: 0, roll: 0, lid: 0, mouth: 'line', tears: 0},
+	smile: {brow: -0.05, eye: 1, grin: 0.5, squeeze: 0, shiver: 0, roll: 0.03, lid: 0, mouth: 'smile', tears: 0},
+	grin: {brow: -0.1, eye: 1, grin: 0.9, squeeze: 0, shiver: 0, roll: 0.05, lid: 0, mouth: 'grin', tears: 0},
+	worried: {brow: 0.55, eye: 1.06, grin: 0, squeeze: 0, shiver: 0.08, roll: 0, lid: 0, mouth: 'line', tears: 0},
+	scared: {brow: 0.9, eye: 1.18, grin: 0, squeeze: 0, shiver: 0.3, roll: 0, lid: 0, mouth: 'o', tears: 0},
+	terror: {brow: 1, eye: 1.32, grin: 0, squeeze: 0, shiver: 0.6, roll: 0, lid: 0, mouth: 'o', tears: 0},
+	angry: {brow: -0.85, eye: 0.97, grin: 0, squeeze: 0, shiver: 0, roll: 0, lid: 0.1, mouth: 'frown', tears: 0},
+	shock: {brow: 1, eye: 1.38, grin: 0, squeeze: 0, shiver: 0.15, roll: 0, lid: 0, mouth: 'o', tears: 0},
+	sad: {brow: 0.65, eye: 1.0, grin: 0, squeeze: 0, shiver: 0.05, roll: 0.05, lid: 0.15, mouth: 'frown', tears: 0},
+	cry: {brow: 0.9, eye: 1.0, grin: 0, squeeze: 0.4, shiver: 0.35, roll: 0.05, lid: 0, mouth: 'frown', tears: 1},
+	sly: {brow: -0.35, eye: 0.96, grin: 0.35, squeeze: 0, shiver: 0, roll: 0.08, lid: 0.12, mouth: 'smile', tears: 0},
+	creepy: {brow: -0.15, eye: 1.04, grin: 0.75, squeeze: 0, shiver: 0, roll: 0.16, lid: 0, mouth: 'smile', tears: 0},
+	pout: {brow: 0.45, eye: 1.04, grin: 0, squeeze: 0, shiver: 0, roll: 0.1, lid: 0, mouth: 'frown', tears: 0},
+	focus: {brow: -0.25, eye: 0.98, grin: 0, squeeze: 0, shiver: 0, roll: 0, lid: 0.05, mouth: 'line', tears: 0},
+	bored: {brow: 0.1, eye: 0.97, grin: 0, squeeze: 0, shiver: 0, roll: 0.06, lid: 0.35, mouth: 'line', tears: 0},
+	relief: {brow: 0.4, eye: 1.0, grin: 0.35, squeeze: 0, shiver: 0, roll: 0.04, lid: 0.1, mouth: 'smile', tears: 0},
+};
+const faceAt = (cc: Compiled, t: number): Face => {
+	const {cur, u} = segAt(cc.emo, t);
+	const a = EMO[cur.prev];
+	const b = EMO[cur.v];
+	return {
+		brow: lerp(a.brow, b.brow, u),
+		eye: lerp(a.eye, b.eye, u),
+		grin: lerp(a.grin, b.grin, u),
+		squeeze: lerp(a.squeeze, b.squeeze, u),
+		shiver: lerp(a.shiver, b.shiver, u),
+		roll: lerp(a.roll, b.roll, u),
+		lid: lerp(a.lid, b.lid, u),
+		mouth: u > 0.4 ? b.mouth : a.mouth,
+		tears: lerp(a.tears, b.tears, u),
+	};
+};
+// ---------------------------------------------------------------------
+// posture: sit (on the heels) / kneel / crouch / stand / on all fours. Sit <-> stand goes through a crouch.
+// ---------------------------------------------------------------------
+type PostV = {sit: number; kneel: number; crouch: number; fours: number};
+const PV: Record<Post, PostV> = {
+	stand: {sit: 0, kneel: 0, crouch: 0, fours: 0},
+	sit: {sit: 1, kneel: 0, crouch: 0, fours: 0},
+	kneel: {sit: 0, kneel: 1, crouch: 0, fours: 0},
+	crouch: {sit: 0, kneel: 0, crouch: 1, fours: 0},
+	fours: {sit: 0, kneel: 0, crouch: 0, fours: 1},
+};
+const mixPV = (a: PostV, b: PostV, u: number): PostV => ({sit: lerp(a.sit, b.sit, u), kneel: lerp(a.kneel, b.kneel, u), crouch: lerp(a.crouch, b.crouch, u), fours: lerp(a.fours, b.fours, u)});
+const postAt = (cc: Compiled, t: number): PostV => {
+	const {cur, u} = segAt(cc.post, t);
+	const a = PV[cur.prev];
+	const b = PV[cur.v];
+	const viaCrouch = (cur.prev === 'stand' && cur.v !== 'stand' && cur.v !== 'crouch') || (cur.v === 'stand' && cur.prev !== 'stand' && cur.prev !== 'crouch');
+	if (!viaCrouch) return mixPV(a, b, u);
+	const c = PV.crouch;
+	return u < 0.5 ? mixPV(a, c, ease(u * 2)) : mixPV(c, b, ease((u - 0.5) * 2));
+};
+// ---------------------------------------------------------------------
+// the frame: resolve every actor (body first, then heads/arms that aim at each other)
+// ---------------------------------------------------------------------
+export type Act = {key: string; look: KidLook; pose: KidPose; pos: V3; scale: number; hide: boolean; still: boolean; armL?: Arm; armR?: Arm; armU?: [number, number]};
+export type Ctx = {t: number; acts: Map<string, Act>; pts: Record<string, V3>};
+const blinkAt = (t: number, seed: number) => {
+	const per = 2.8 + hash(seed) * 2.4;
+	const u = ((t + hash(seed * 3.3) * per) % per) / per;
+	return u < 0.045 ? Math.sin((u / 0.045) * Math.PI) : 0;
+};
+export const kick = (t: number, at: number, up = 0.07, down = 0.55) => (t < at ? 0 : t < at + up ? (t - at) / up : Math.exp(-(t - at - up) / (down * 0.4)));
+export const headOfAct = (a: Act): V3 => headCenter(a.look, a.pos, a.pose, a.scale);
+// a world point on an actor: KEY, KEY.ear(L/R toward someone), KEY.chest, KEY.hand, KEY.lap, KEY.feet
+export const resolveTgt = (ctx: Ctx, tg: Tgt, from?: V3): V3 => {
+	if (Array.isArray(tg)) return tg;
+	if (ctx.pts[tg]) return ctx.pts[tg];
+	const [k, part] = tg.split('.');
+	const a = ctx.acts.get(k);
+	if (!a) return [0, 1, 0];
+	const h = headOfAct(a);
+	const yaw = (a.pose.rotY ?? 0) + (a.pose.headYaw ?? 0);
+	const R = 0.115 * a.scale * (a.look.adult ? 1.15 : 1);
+	switch (part) {
+		case 'ear': {
+			// the ear on the side facing `from`
+			const l = rotY([1, 0, 0], yaw);
+			const sd = from ? (Math.sign((from[0] - h[0]) * l[0] + (from[2] - h[2]) * l[2]) || 1) : 1;
+			return [h[0] + l[0] * R * sd, h[1] - 0.005, h[2] + l[2] * R * sd];
+		}
+		case 'chest':
+			return addv(a.pos, rotY([0, 0, 0.09 * a.scale], a.pose.rotY ?? 0)).map((x, i) => (i === 1 ? h[1] - 0.27 * a.scale : x)) as V3;
+		case 'lap':
+			return addv(a.pos, rotY([0, 0.22 * a.scale, 0.12 * a.scale], a.pose.rotY ?? 0));
+		case 'feet':
+			return addv(a.pos, [0, 0.05, 0]);
+		case 'hand':
+			return gripWorld(a.look, a.pos, a.pose, -1, a.scale);
+		case 'handL':
+			return gripWorld(a.look, a.pos, a.pose, 1, a.scale);
+		default:
+			return h;
+	}
+};
+// a point in an actor's torso space (origin at the hip pivot, +z forward, +x the actor's left)
+const bodyPt = (a: {look: KidLook; pos: V3; pose: KidPose; scale: number}, q: V3): V3 => {
+	const r = rigOf(a.look, a.pose);
+	const qq = rotX(q, r.L);
+	const w = rotY([qq[0] * a.scale, (qq[1] + r.hipY) * a.scale, qq[2] * a.scale], a.pose.rotY ?? 0);
+	return addv(a.pos, w);
+};
+const ik = (a: Act, p: KidPose, side: 1 | -1, target: V3, open = 0.4): KidPose => {
+	const r = armIK(a.look, a.pos, p, side, target, a.scale);
+	return side > 0 ? {...p, armL: r.arm, elbowL: r.elbow, openL: open} : {...p, armR: r.arm, elbowR: r.elbow, openR: open};
+};
+export const ikGrip = (a: Act, p: KidPose, side: 1 | -1, target: V3, open: number, extra: Partial<KidPose> = {}): KidPose => {
+	let q: KidPose = {...p, ...extra};
+	let wt = target;
+	for (let i = 0; i < 3; i++) {
+		q = ik(a, q, side, wt, open);
+		wt = subv(target, subv(gripWorld(a.look, a.pos, q, side, a.scale), handWorld(a.look, a.pos, q, side, a.scale)));
+	}
+	return q;
+};
+// clamp a reach to what the arm can do (no hyper-extension pops)
+const reachable = (a: Act, side: 1 | -1, tg: V3, max = 0.95): V3 => {
+	const D = a.look.adult ? 1.15 : 1;
+	const sh = bodyPt(a, [side * 0.2 * D, 0.42 * D, 0]);
+	const v = subv(tg, sh);
+	const L = lenv(v);
+	const lim = (0.21 + 0.18 + 0.05) * D * a.scale * max;
+	return L > lim ? addv(sh, scalev(v, lim / L)) : tg;
+};
+type ArmOut = {arm: [number, number]; elbow: number; open: number; grip?: number; aim?: HandAim; roll?: number; fingers?: (number | undefined)[]};
+const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {ph: number; st: number; runK: number}): ArmOut => {
+	const D = a.look.adult ? 1.15 : 1;
+	const sit = (base.sit ?? 0) > 0.5;
+	const pick = (p: KidPose): ArmOut => (side > 0 ? {arm: p.armL ?? [0, 0], elbow: p.elbowL ?? 0, open: p.openL ?? 0.5, grip: p.gripL, aim: p.aimL, roll: p.rollL, fingers: p.fingersL} : {arm: p.armR ?? [0, 0], elbow: p.elbowR ?? 0, open: p.openR ?? 0.5, grip: p.gripR, aim: p.aimR, roll: p.rollR, fingers: p.fingersR});
+	const yaw = base.rotY ?? 0;
+	const fwd = rotY([0, 0, 1], yaw);
+	const h = headCenter(a.look, a.pos, base, a.scale);
+	const tg = spec.at ? resolveTgt(ctx, spec.at, h) : null;
+	const o = spec.off ?? [0, 0, 0];
+	switch (spec.k) {
+		case 'none':
+		case 'rest': {
+			if (sit || (base.kneel ?? 0) > 0.5 || (base.crouch ?? 0) > 0.6) {
+				const p = ik(a, base, side, bodyPt(a, [side * 0.085, -0.03, 0.17 + 0.05 * (base.crouch ?? 0)]), 0.55);
+				return pick(p);
+			}
+			const sw = run.st > 0.05 ? -0.42 * run.st * Math.sin(run.ph) * side * -1 : 0;
+			return {arm: [0.04 + sw, 0.08], elbow: 0.25 + 0.25 * run.st * Math.max(0, side * Math.sin(run.ph)), open: 0.55};
+		}
+		case 'run': {
+			const sw = Math.sin(run.ph) * side;
+			return {arm: [0.15 + 0.75 * sw, 0.12], elbow: 1.35 + 0.25 * Math.max(0, -sw), open: 0.3};
+		}
+		case 'lap':
+			return pick(ik(a, base, side, bodyPt(a, [side * 0.035, -0.02, 0.15]), 0.6));
+				case 'plead':
+			return pick(ik(a, base, side, bodyPt(a, [side * 0.012 * D, 0.31 * D, 0.2 * D]), 0.95));
+		case 'hips':
+			return pick(ik(a, base, side, bodyPt(a, [side * 0.2, 0.05, -0.02]), 0.2));
+		case 'hug':
+			return pick(ik(a, base, side, bodyPt(a, [-side * 0.12 * D, 0.33 * D, 0.1 * D]), 0.75));
+		case 'cross':
+			return pick(ik(a, base, side, bodyPt(a, [-side * 0.08 * D, 0.27 * D + (side > 0 ? 0.03 : 0), 0.15 * D]), 0.3));
+		case 'mouth': {
+			const p = addv(h, addv(scalev(fwd, 0.13 * a.scale), [0, -0.07 * a.scale + (side > 0 ? -0.025 : 0.0), 0]));
+			const l = rotY([side * 0.02, 0, 0], yaw);
+			return pick(ik(a, base, side, addv(p, l), 0.85));
+		}
+		case 'brace': {
+			const p = addv(h, addv(scalev(fwd, 0.22 * a.scale), rotY([side * 0.1 * a.scale, -0.03, 0], yaw)));
+			return pick(ik(a, base, side, p, 0.9));
+		}
+		case 'ear': {
+			const p = addv(h, rotY([side * 0.14 * a.scale, 0.0, -0.01], yaw));
+			return pick(ik(a, base, side, p, 0.8));
+		}
+		case 'raise': {
+			const p = bodyPt(a, [side * (0.17 + o[0]) * D, (0.95 + o[1]) * D, 0.08 * D]);
+			return {...pick(ik(a, base, side, p, 0.95)), fingers: [0.6, 1, 1, 1, 1]};
+		}
+		case 'wave': {
+			const p = bodyPt(a, [side * (0.3 + 0.06 * Math.sin(ctx.t * 9)) * D, 0.78 * D, 0.1 * D]);
+			return pick(ik(a, base, side, p, 1));
+		}
+		case 'point': {
+			const sh = bodyPt(a, [side * 0.2 * D, 0.42 * D, 0]);
+			const dir = tg ? subv(tg, sh) : fwd;
+			const L = lenv(dir) || 1;
+			const p = addv(sh, scalev(dir, (0.4 * D * a.scale) / L));
+			return {...pick(ik(a, base, side, p, 0.2)), fingers: [0.2, 1, 0, 0, 0]};
+		}
+		case 'cup': {
+			// cup a hand round your mouth at someone's ear: the hand sits between your mouth and their ear
+						// the hand stays at the mouth (a curved shield just in front of the lips, on the ear's side), so it reads
+			// as a whisper and never as a wave
+			const ear = tg ?? addv(h, scalev(fwd, 0.25));
+			const mouth = addv(addv(h, [0, -0.06 * a.scale, 0]), scalev(fwd, 0.07 * a.scale));
+			const dir = subv(ear, mouth);
+			const dl = Math.hypot(dir[0], dir[2]) || 1;
+			const n: V3 = [dir[0] / dl, 0, dir[2] / dl];
+			const lat: V3 = rotY(n, side * Math.PI * 0.5);
+			const p = addv(addv(mouth, scalev(n, 0.075 * a.scale)), addv(scalev(lat, -0.03 * a.scale), [0, 0.012 * a.scale, 0]));
+			const up: V3 = [0, 1, 0];
+			const pn = scalev(lat, -1);
+			return {...pick(ik(a, base, side, reachable(a, side, p), 0.6)), aim: {f: up, n: pn, k: 0.85}, fingers: [0.35, 0.6, 0.62, 0.62, 0.6]};
+		}
+		case 'phone': {
+			// phone in front of the chest, flashlight pointing at `at` (or forward)
+			const sh = bodyPt(a, [side * 0.12 * D, 0.3 * D, 0.06]);
+			const dir0 = tg ? subv(tg, sh) : fwd;
+			const dl = lenv(dir0) || 1;
+			const dir: V3 = scalev(dir0, 1 / dl);
+			const p = addv(sh, addv(scalev(dir, 0.26 * a.scale), [0, -0.02, 0]));
+			const q = ikGrip(a, base, side, p, 0.25, side > 0 ? {gripL: 0.012, aimL: {f: dir, n: [0, 1, 0], k: 0.85}} : {gripR: 0.012, aimR: {f: dir, n: [0, 1, 0], k: 0.85}});
+			return pick(q);
+		}
+		case 'lantern': {
+			const p = bodyPt(a, [side * 0.13 * D + o[0], 0.12 * D + o[1], 0.2 * D + o[2]]);
+			const q = ikGrip(a, base, side, p, 0.1, side > 0 ? {gripL: 0.004} : {gripR: 0.004});
+			return pick(q);
+		}
+		case 'lanternUp': {
+			// held up beside the face (not in front of it): the face is lit from the side and stays readable
+			const lft: V3 = [fwd[2] * side, 0, -fwd[0] * side];
+			const p = addv(h, addv(addv(scalev(fwd, 0.2 * a.scale), scalev(lft, 0.2 * a.scale)), [0, 0.2 * a.scale, 0]));
+			const q = ikGrip(a, base, side, reachable(a, side, p), 0.1, side > 0 ? {gripL: 0.004} : {gripR: 0.004});
+			return pick(q);
+		}
+		case 'hold': {
+			// something gripped at a fixed point in body space (`off`): a phone to the ear, a gas can
+			const p = bodyPt(a, [side * 0.15 * D + o[0], 0.2 * D + o[1], 0.15 * D + o[2]]);
+			const q = ikGrip(a, base, side, p, 0.2, side > 0 ? {gripL: 0.015} : {gripR: 0.015});
+			return pick(q);
+		}
+		case 'reach': {
+			const p = reachable(a, side, tg ?? addv(h, scalev(fwd, 0.5)));
+			return pick(ik(a, base, side, p, spec.open ?? 0.95));
+		}
+		case 'grab': {
+			const p = reachable(a, side, tg ?? addv(h, scalev(fwd, 0.5)));
+			const q = ikGrip(a, base, side, p, 0.15, side > 0 ? {gripL: 0.028} : {gripR: 0.028});
+			return pick(q);
+		}
+		case 'push': {
+			const p0 = tg ?? addv(h, scalev(fwd, 0.4));
+			const l = rotY([side * 0.16, 0, 0], yaw);
+			return pick(ik(a, base, side, reachable(a, side, addv(p0, addv(l, [0, side > 0 ? 0.05 : -0.02, 0]))), 1));
+		}
+		case 'bang': {
+			// hammering a door with the side of the fist: forward/back at ~2.4 Hz, hands alternating
+			const p0 = tg ?? addv(h, scalev(fwd, 0.4));
+			const ph = ctx.t * 2.4 * Math.PI * 2 + (side > 0 ? 0 : Math.PI);
+			const back = 0.09 * (0.5 + 0.5 * Math.cos(ph));
+			const l = rotY([side * 0.13, 0, 0], yaw);
+			const p = addv(addv(p0, l), addv(scalev(fwd, -back), [0, 0.03 * Math.sin(ph), 0]));
+			return pick(ik(a, base, side, reachable(a, side, p), 0.05));
+		}
+	}
+	return {arm: [0, 0.08], elbow: 0.2, open: 0.5};
+};
+const blendArm = (x: ArmOut, y: ArmOut, u: number): ArmOut => ({
+	arm: [lerp(x.arm[0], y.arm[0], u), lerp(x.arm[1], y.arm[1], u)],
+	elbow: lerp(x.elbow, y.elbow, u),
+	open: lerp(x.open, y.open, u),
+	grip: u < 0.5 ? x.grip : y.grip,
+	aim: u < 0.5 ? x.aim : y.aim,
+	roll: lerp(x.roll ?? 0, y.roll ?? 0, u),
+	fingers: u < 0.5 ? x.fingers : y.fingers,
+});
+// facing for a still character: a yaw, or toward a target (which may itself be moving)
+const yawFor = (cc: Compiled, f: Tgt | number, p: V3, ctxPos: (k: string) => V3 | null, pts: Record<string, V3>): number => {
+	if (typeof f === 'number') return f;
+	if (Array.isArray(f)) return faceTo(p, f);
+	if (pts[f]) return faceTo(p, pts[f]);
+	const op = ctxPos(f.split('.')[0]);
+	return op ? faceTo(p, op) : 0;
+};
+// ---------------------------------------------------------------------
+// evaluate the whole cast at time t
+// ---------------------------------------------------------------------
+export type Startle = {t: number; who?: string[]; k?: number};
+export const evalCast = (cast: Compiled[], t: number, pts: Record<string, V3>, startles: Startle[] = [], fear = 0): Ctx => {
+	const P = new Map<string, ReturnType<typeof posAt>>();
+	for (const cc of cast) P.set(cc.c.key, posAt(cc, t));
+	const posOf = (k: string) => P.get(k)?.p ?? null;
+	const acts = new Map<string, Act>();
+	const ctx: Ctx = {t, acts, pts};
+	const lidOf = new Map<string, number>();
+	const runInfo = new Map<string, {ph: number; st: number; runK: number}>();
+	// pass 1: bodies
+	for (const cc of cast) {
+		const c = cc.c;
+		const m = P.get(c.key)!;
+		const pv = postAt(cc, t);
+		// facing: rest yaw (blended between face keys), turned along the walk while moving
+		const fs = segAt(cc.face, t);
+		const yPrev = yawFor(cc, fs.cur.prev, m.p, posOf, pts);
+		const yNow = yawFor(cc, fs.cur.v, m.p, posOf, pts);
+		let yaw = yPrev + wrapPi(yNow - yPrev) * fs.u;
+		if (m.dir && !m.back) {
+			const hd = Math.atan2(m.dir[0], m.dir[2]);
+			const k = ease(Math.min(m.moveU / 0.12, (1 - m.moveU) / 0.18, 1));
+			yaw = yaw + wrapPi(hd - yaw) * k;
+		}
+		const run = m.run ? 1 : 0;
+		const st = clamp01(m.speed / 0.75) * (run ? 1.25 : 0.72);
+		const ph = (m.dist / (run ? 1.45 : 0.7)) * Math.PI * 2 + hash(c.key.length * 7.1) * 6;
+		runInfo.set(c.key, {ph, st, runK: run});
+		let face = faceAt(cc, t);
+		// the voice tag of the line being said takes over the face
+		const se = speakEmo(c.key, t);
+		if (se.emo && se.k > 0) {
+			const b = EMO[se.emo];
+			const k = se.k * 0.85;
+			face = {brow: lerp(face.brow, b.brow, k), eye: lerp(face.eye, b.eye, k), grin: lerp(face.grin, b.grin, k), squeeze: lerp(face.squeeze, b.squeeze, k), shiver: lerp(face.shiver, b.shiver, k), roll: lerp(face.roll, b.roll, k), lid: lerp(face.lid, b.lid, k), mouth: k > 0.5 ? b.mouth : face.mouth, tears: lerp(face.tears, b.tears, k)};
+		}
+		const still = !!c.still;
+		lidOf.set(c.key, face.lid);
+		const breathe = still ? 0 : Math.sin(t * (1.6 + fear * 1.4) + hash(c.key.length) * 6) * (0.012 + 0.02 * fear);
+		const shiv = still ? 0 : face.shiver * (Math.sin(t * 23 + c.key.length) * 0.5 + Math.sin(t * 31) * 0.5);
+		const lean = numAt(cc.lean, t) + run * st * 0.16 + breathe;
+		const y = numAt(cc.y, t);
+		const bob = run ? 0.028 * Math.abs(Math.sin(ph)) : 0;
+		const hideK = cc.hide.filter((h) => h.t <= t).pop();
+		const pose: KidPose = {
+			rotY: yaw,
+			walkPh: ph,
+			stride: st * (1 - pv.sit) * (1 - pv.kneel),
+			sit: pv.sit,
+			kneel: pv.kneel,
+			crouch: pv.crouch,
+			fours: pv.fours,
+			lean,
+			sideLean: numAt(cc.side, t) + shiv * 0.012,
+			brow: face.brow,
+						eyeScale: 1 + (face.eye - 1) * 0.4,
+			grin: face.grin,
+			squeeze: face.squeeze,
+			mouth: face.mouth,
+			tears: face.tears,
+			tearT: t,
+			shiver: face.shiver,
+			headRoll: face.roll * (hash(c.key.charCodeAt(0)) > 0.5 ? 1 : -1),
+		};
+		acts.set(c.key, {key: c.key, look: c.look, pose, pos: [m.p[0], m.p[1] + y + bob, m.p[2]], scale: c.scale, hide: hideK ? hideK.v : false, still});
+	}
+	// pass 2: heads (look-at), faces (talk, blink, startle), arms
+	for (const cc of cast) {
+		const c = cc.c;
+		const a = acts.get(c.key)!;
+		const base = a.pose;
+		const h = headCenter(a.look, a.pos, base, a.scale);
+		const yaw = base.rotY ?? 0;
+		const ls = segAt(cc.look, t);
+		const ang = (tg: Tgt | null): [number, number] => {
+			if (tg === null) return [0, 0];
+			const p = resolveTgt(ctx, tg, h);
+			const yawT = wrapPi(faceTo(h, p) - yaw);
+			const pitch = -Math.atan2(p[1] - h[1], Math.max(0.05, dist2(h, p)));
+			return [yawT, pitch];
+		};
+		const [y0, p0] = ang(ls.cur.prev);
+		const [y1, p1] = ang(ls.cur.v);
+		let hy = y0 + wrapPi(y1 - y0) * ls.u;
+		let hp = lerp(p0, p1, ls.u);
+		// the body takes up what the neck can't
+		const HY = 1.05;
+		let pupX = 0;
+		if (Math.abs(hy) > HY) {
+			pupX = clamp01((Math.abs(hy) - HY) / 0.5) * Math.sign(hy);
+			hy = Math.sign(hy) * HY;
+		}
+		hp = Math.max(-0.6, Math.min(0.55, hp));
+		// talking: lip-sync, head nods on stressed words, a little sway
+		const ln = lineOf(c.key, t);
+		const talk = talkOf(c.key, t);
+		const nod = nodOf(c.key, t);
+		const loud = ln ? /shout|scream|yell/.test(ln.tags) || (/!/.test(ln.text) && /[A-Z]{3,}/.test(ln.text)) : false;
+		const whisper = ln ? ln.tags.includes('whisper') : false;
+		// startles (lightning, bangs): flinch back, eyes wide, shoulders up
+		let jolt = 0;
+		for (const s of startles) if (!s.who || s.who.includes(c.key)) jolt = Math.max(jolt, kick(t, s.t, 0.08, 0.7) * (s.k ?? 1));
+		if (a.still) jolt = 0;
+		let pose: KidPose = {
+			...base,
+			headYaw: hy + nz(t * 0.35, c.key.length * 2.1) * (a.still ? 0 : 0.05),
+			headPitch: hp - nod * 0.05 - jolt * 0.12 + nz(t * 0.3, c.key.length * 3.7) * (a.still ? 0 : 0.03),
+			pupil: [pupX * 0.6, 0],
+			blink: Math.max(a.still ? 0 : blinkAt(t, c.key.length * 3 + c.key.charCodeAt(1)) * (1 - jolt), lidOf.get(c.key) ?? 0),
+			eyeScale: (base.eyeScale ?? 1) + jolt * 0.1,
+			brow: Math.min(1, (base.brow ?? 0) + jolt * 0.6),
+			lean: (base.lean ?? 0) - jolt * 0.14,
+		};
+		if (ln) {
+			pose.mouth = loud ? 'shout' : 'o';
+			pose.talk = talk * (whisper ? 0.65 : 1);
+			pose.vowel = shapeOf(c.key, t);
+			pose.headRoll = (pose.headRoll ?? 0) + 0.03 * Math.sin(t * 2.1 + c.key.length) * talk;
+		} else if (jolt > 0.3) {
+			pose.mouth = 'o';
+			pose.talk = jolt * 0.3;
+		}
+		// arms (blend from the previous arm spec)
+				const ri = runInfo.get(c.key)!;
+		const specs: Arm[] = [];
+		const us: number[] = [];
+		for (const side of [1, -1] as const) {
+			const sg = segAt(side > 0 ? cc.L : cc.R, t);
+			const A1 = armOf(a, pose, side, sg.cur.v, ctx, ri);
+			specs.push(sg.u < 0.5 ? sg.cur.prev : sg.cur.v);
+			us.push(sg.u < 0.5 ? 1 - sg.u * 2 : (sg.u - 0.5) * 2);
+			const out = sg.u < 1 ? blendArm(armOf(a, pose, side, sg.cur.prev, ctx, ri), A1, sg.u) : A1;
+			// startle: elbows jump up a little
+			const j = jolt * 0.25;
+			if (side > 0) pose = {...pose, armL: [out.arm[0] + j, out.arm[1] + j * 0.5], elbowL: out.elbow + j, openL: out.open, gripL: out.grip, aimL: out.aim, rollL: out.roll, fingersL: out.fingers};
+			else pose = {...pose, armR: [out.arm[0] + j, out.arm[1] + j * 0.5], elbowR: out.elbow + j, openR: out.open, gripR: out.grip, aimR: out.aim, rollR: out.roll, fingersR: out.fingers};
+		}
+		acts.set(c.key, {...a, pose, armL: specs[0], armR: specs[1], armU: [us[0], us[1]]});
+	}
+	return ctx;
+};

@@ -35,8 +35,8 @@ const Spot: React.FC<{b?: Beam; color: string}> = ({b, color}) => {
 			}}
 			position={p}
 			color={color}
-			intensity={6 * on}
-			angle={0.5}
+			intensity={2.4 * on}
+			angle={0.48}
 			penumbra={0.7}
 			distance={9}
 			decay={2}
@@ -54,8 +54,8 @@ export const TelLights: React.FC<RigProps> = ({flash = 0, power = 0, lantern = n
 	return (
 		<>
 			{/* cool fill: the blue of a moonlit room (shadows go ultramarine, not grey) */}
-			<ambientLight color={day ? '#c9d6ec' : '#3d5290'} intensity={night * (0.5 + 0.35 * pw) + day * 0.9} />
-			<hemisphereLight args={[day ? '#bcd4f4' : '#6d8ed8', day ? '#6a5a40' : '#3a2a22', night * (0.62 + 0.3 * pw) + day * 1.3]} />
+			<ambientLight color={day ? '#c9d6ec' : '#3d5290'} intensity={night * (0.34 + 0.35 * pw) + day * 0.9} />
+			<hemisphereLight args={[day ? '#bcd4f4' : '#6d8ed8', day ? '#6a5a40' : '#3a2a22', night * (0.44 + 0.3 * pw) + day * 1.3]} />
 			{/* the moon (and the lightning) over the lake, north; it reaches inside through the windows */}
 			<directionalLight
 				ref={(l) => {
@@ -89,7 +89,7 @@ export const TelLights: React.FC<RigProps> = ({flash = 0, power = 0, lantern = n
 			{/* the embers in the fireplace */}
 			<pointLight position={[CAB.X0 + 0.5, 0.35, fz]} color="#ff6a2a" intensity={night * 1.8 * ember} distance={5} decay={2} />
 			{/* Pip's lantern: the warm key of the whole film */}
-			<pointLight position={lp} color="#ffb45e" intensity={4.4 * lOn} distance={9} decay={2} />
+			<pointLight position={lp} color="#ffb45e" intensity={3.0 * lOn} distance={9} decay={1.25} />
 			{/* the ceiling lamp when the power comes back */}
 			<pointLight position={[-0.2, CAB.H - 0.7, -0.3]} color="#ffe2b0" intensity={pw * 10} distance={12} decay={2} />
 			{/* two phone flashlights */}

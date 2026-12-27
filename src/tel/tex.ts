@@ -352,7 +352,7 @@ export const TT = {
 		}),
 	// closet door, the living-room side: three rules scratched into the dark wood
 	rulesDoor: () =>
-		paint('telRules2', 512, 1024, (c, r) => {
+		paint('telRules3', 512, 1024, (c, r) => {
 			const bw = 512 / 4;
 			for (let i = 0; i < 4; i++) {
 				c.fillStyle = shadeHex('#5a3a22', 1, r, 0.08);
@@ -363,9 +363,9 @@ export const TT = {
 			}
 			const lines = ['1. NEVER PLAY', 'TELEPHONE', 'IN THE DARK', '', '2. IT LEARNS', 'EVERY VOICE', 'THAT WHISPERS', '', '3. NEVER OPEN', 'THE DOOR FOR A', 'VOICE FROM', 'THE GAME'];
 			c.textAlign = 'center';
-			c.font = '700 50px "Courier New", monospace';
+			c.font = '700 46px "Courier New", monospace';
 			lines.forEach((s, i) => {
-				const y = 230 + i * 56;
+				const y = 150 + i * 50;
 				const jx = (r() - 0.5) * 8;
 				c.save();
 				c.translate(256 + jx, y);
@@ -378,10 +378,10 @@ export const TT = {
 				c.restore();
 			});
 			// claw scratches all the way down the lower half (someone small, trying to get out)
-			for (let g = 0; g < 18; g++) {
+			for (let g = 0; g < 12; g++) {
 				const x0 = 50 + r() * 400;
-				const y0 = 700 + r() * 120;
-				const len = 90 + r() * 140;
+				const y0 = 765 + r() * 50;
+				const len = 70 + r() * 110;
 				for (let f = 0; f < 4; f++) {
 					const x = x0 + f * 10;
 					c.strokeStyle = 'rgba(20,10,4,0.9)';

@@ -30,7 +30,8 @@ export type KidLook = {
 	badges?: boolean;
 	whistle?: boolean;
 	wrinkles?: boolean;
-	bigEyes?: number; // eyeball scale (Stillwell's eyes fill her glasses)
+		bigEyes?: number; // eyeball scale (Stillwell's eyes fill her glasses)
+	eyeK?: number; // overall eye size for a film's cast (default 1)
 	tie?: string; // hair tie / scrunchie colour
 	cap?: string;
 	brows?: string;
@@ -669,7 +670,7 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	const seg = low ? 16 : 32;
 	const open = 1 - clamp01(p.blink ?? 0);
 	const sq = clamp01(p.squeeze ?? 0);
-	const es = (p.eyeScale ?? 1) * (look.bigEyes ?? 1) * (look.bigEyes ? 1 : KID_EYE);
+	const es = (p.eyeScale ?? 1) * (look.bigEyes ?? 1) * (look.bigEyes ? 1 : KID_EYE) * (look.eyeK ?? 1);
 	const pu = p.pupil ?? [0, 0];
 	const brow = p.brow ?? 0;
 	const bc = look.brows ?? shade(look.old ? '#9a9aa4' : look.hair, 0.78);
@@ -702,7 +703,7 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			{/* thick brows above the eyeballs: inner ends lift when worried, drop when angry */}
 			{[1, -1].map((sd) => {
 				const bx = sd * R * ex;
-				const by = R * (ey + (S ? 0.4 : 0.47 - 0.333 * (1 - KID_EYE)) + 0.05 * Math.max(0, brow) - 0.06 * sq);
+				const by = R * (ey + (S ? 0.4 : 0.47 - 0.333 * (1 - KID_EYE * (look.eyeK ?? 1))) + 0.05 * Math.max(0, brow) - 0.06 * sq);
 				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={S ? false : R * 0.015} flat={S} p={[bx, by, surfZ(R, bx, by) + R * (S ? 0.1 : 0.15)]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
 			})}
 			<Mouth R={R} p={p} skin={skin} my={S ? -0.49 : -0.44} />

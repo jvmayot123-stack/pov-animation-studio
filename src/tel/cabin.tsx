@@ -153,17 +153,30 @@ const Frame: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; depth?: num
 	);
 };
 // window: frame + sill + four panes (mullions) + rainy glass. The glass brightens with lightning.
-const Window: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; flash: number; cross?: boolean}> = ({c, w, h, axis, flash, cross = true}) => (
+const Window: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; flash: number; cross?: boolean; open?: number}> = ({c, w, h, axis, flash, cross = true, open = 0}) => (
 	<group>
 		<Frame c={c} w={w} h={h} axis={axis} sill />
 		<group position={c} rotation={[0, axis === 'z' ? Math.PI / 2 : 0, 0]}>
-			<mesh geometry={G.plane(w, h)} material={glassMat(flash)} renderOrder={2} />
-			{cross ? (
-				<>
-					<Part g={G.box(0.045, h, 0.05)} c="#5e3e24" ink={0.004} />
-					<Part g={G.box(w, 0.045, 0.05)} c="#5e3e24" ink={0.004} />
-				</>
-			) : null}
+			{/* the sash swings on its left edge (a gust can slam it open) */}
+			<group position={[-w / 2, 0, 0]} rotation={[0, -open, 0]}>
+				<group position={[w / 2, 0, 0]}>
+					<mesh geometry={G.plane(w, h)} material={glassMat(flash)} renderOrder={2} />
+					{cross ? (
+						<>
+							<Part g={G.box(0.045, h, 0.05)} c="#5e3e24" ink={0.004} />
+							<Part g={G.box(w, 0.045, 0.05)} c="#5e3e24" ink={0.004} />
+						</>
+					) : null}
+					{open > 0.01 ? (
+						<>
+							<Part g={G.box(0.04, h, 0.05)} c="#5e3e24" p={[-w / 2 + 0.02, 0, 0]} ink={0.004} />
+							<Part g={G.box(0.04, h, 0.05)} c="#5e3e24" p={[w / 2 - 0.02, 0, 0]} ink={0.004} />
+							<Part g={G.box(w, 0.04, 0.05)} c="#5e3e24" p={[0, h / 2 - 0.02, 0]} ink={0.004} />
+							<Part g={G.box(w, 0.04, 0.05)} c="#5e3e24" p={[0, -h / 2 + 0.02, 0]} ink={0.004} />
+						</>
+					) : null}
+				</group>
+			</group>
 		</group>
 	</group>
 );
@@ -745,6 +758,7 @@ export type CabinProps = {
 	photoFall?: number[];
 	handprint?: number;
 	winHand?: number; // the small wet handprint on the west window (Part 2)
+	westOpen?: number; // the west window blown open (radians)
 	prints?: number; // wet footprints from the back door to the rug, 0..1 revealed
 	puddle?: number;
 	tubWater?: number;
@@ -752,7 +766,7 @@ export type CabinProps = {
 	exterior?: boolean;
 	winGlow?: number; // lantern light in the windows seen from outside
 };
-export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, prints = 0, puddle = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
+export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, westOpen = 0, prints = 0, puddle = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
 	const H = CAB.H;
 	const {X0, X1, Z0, Z1} = CAB;
 	const holesN: Hole[] = [
@@ -791,7 +805,7 @@ export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1,
 			<mesh position={[-0.2, H - 0.66, -0.3]} geometry={G.sphere(0.06, 12)} material={mat('#fff2cc', {emissive: power > 0.5 ? 1 : 0})} />
 			{/* openings */}
 			<Window c={[(CAB.lakeWin.x[0] + CAB.lakeWin.x[1]) / 2, (CAB.lakeWin.y[0] + CAB.lakeWin.y[1]) / 2, Z0 - 0.02]} w={CAB.lakeWin.x[1] - CAB.lakeWin.x[0]} h={CAB.lakeWin.y[1] - CAB.lakeWin.y[0]} axis="x" flash={flash} />
-			<Window c={[X0 - 0.02, (CAB.westWin.y[0] + CAB.westWin.y[1]) / 2, (CAB.westWin.z[0] + CAB.westWin.z[1]) / 2]} w={CAB.westWin.z[1] - CAB.westWin.z[0]} h={CAB.westWin.y[1] - CAB.westWin.y[0]} axis="z" flash={flash} />
+			<Window c={[X0 - 0.02, (CAB.westWin.y[0] + CAB.westWin.y[1]) / 2, (CAB.westWin.z[0] + CAB.westWin.z[1]) / 2]} w={CAB.westWin.z[1] - CAB.westWin.z[0]} h={CAB.westWin.y[1] - CAB.westWin.y[0]} axis="z" flash={flash} open={westOpen} />
 			<Window c={[X1 + 0.02, (CAB.kitWin.y[0] + CAB.kitWin.y[1]) / 2, (CAB.kitWin.z[0] + CAB.kitWin.z[1]) / 2]} w={CAB.kitWin.z[1] - CAB.kitWin.z[0]} h={CAB.kitWin.y[1] - CAB.kitWin.y[0]} axis="z" flash={flash} />
 			<Door c={[(CAB.backDoor.x[0] + CAB.backDoor.x[1]) / 2, 0, Z0 - 0.02]} w={CAB.backDoor.x[1] - CAB.backDoor.x[0]} h={CAB.backDoor.y[1]} axis="x" open={doors.back ?? 0} hinge={1} swing={-1} t={t} />
 			<Door c={[(CAB.frontDoor.x[0] + CAB.frontDoor.x[1]) / 2, 0, Z1 + 0.02]} w={CAB.frontDoor.x[1] - CAB.frontDoor.x[0]} h={CAB.frontDoor.y[1]} axis="x" open={doors.front ?? 0} hinge={-1} swing={1} shake={frontShake} t={t} />
