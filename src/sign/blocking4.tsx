@@ -154,18 +154,22 @@ const swRaw = (t: number): SwRaw => {
 		const k = ramp(t, GO3, 0.7);
 		return {pos: lerp3(C, side, k), face: null, lean: 0.12, crouch: 0, kneel: 0};
 	}
+	// bend down for the inhaler (starting on her last step), then stand back up slowly (an old lady takes
+	// about a second to get up), already stepping towards Owen as she rises
+	const d = ramp(t, PICK_T - 0.3, 0.6) * (1 - ramp(t, PICK_T + 0.7, 1.0));
 	if (t < PICK_T) {
 		const s0: V3 = [-0.64, 0, ZEND + 0.05];
 		const u = (t - WALK_IN) / (PICK_T - WALK_IN);
 		const {p, dir} = pathAt([s0, [-0.15, 0, ZEND + 0.72], [1.0, 0, ZEND + 0.82], PICK], ease(u));
-		return {pos: p, face: Math.atan2(dir[0], dir[2]), lean: 0.1, crouch: 0, kneel: 0};
+		return {pos: p, face: Math.atan2(dir[0], dir[2]), lean: 0.1 + 1.15 * d, crouch: d, kneel: 0};
 	}
-	if (t < PICK_T + 1.2) {
-		const d = win(t, PICK_T + 0.05, PICK_T + 1.0, 0.45);
-		return {pos: PICK, face: faceTo(PICK, INH_END), lean: 0.1 + 0.8 * d, crouch: d, kneel: 0};
-	}
+	if (t < PICK_T + 1.2) return {pos: PICK, face: faceTo(PICK, INH_END), lean: 0.1 + 1.15 * d, crouch: d, kneel: 0};
 	const u = ease((t - (PICK_T + 1.2)) / 1.1);
-	return {pos: lerp3(PICK, SW_KNEEL, u), face: null, lean: 0.1 + 0.15 * u, crouch: 0, kneel: ease((t - (PICK_T + 1.6)) / 0.9)};
+	const p = lerp3(PICK, SW_KNEEL, u);
+	// ease the turn from the inhaler round to Owen instead of starting it at full speed
+	const f0 = faceTo(PICK, INH_END);
+	const turn = f0 + wrapPi(faceTo(p, OW_FALL) - f0) * ease((t - (PICK_T + 1.15)) / 0.8);
+	return {pos: p, face: turn, lean: 0.1 + 0.15 * u + 1.15 * d, crouch: d, kneel: ease((t - (PICK_T + 1.6)) / 0.9)};
 };
 // facing when she is not walking: toward whoever she is tormenting
 const swWantYaw = (t: number, p: V3): number => {
@@ -614,25 +618,33 @@ export const frameAt = (t: number): Frame => {
 			inhP = lerp3(land, INH_END, u);
 			inhR = [Math.PI / 2, 2.1 + u * 1.5, 0];
 		} else {
-			// in her left hand
-			let target: V3;
-			if (raw.kneel > 0.05) {
+			// in her left hand: carried at her side, held out to Owen as she kneels, down on the road while
+			// she is still bent over it (all blended, so the hand never jumps)
+			const carry = addv(swP, rotY([0.22, 0.85, 0.22], swRot));
+			let target: V3 = carry;
+			if (raw.kneel > 0) {
 				const face: V3 = headCenter(OWEN, pos[3], poses[3]);
 				const toHer = subv(swP, OW_FALL);
 				const l = Math.hypot(toHer[0], toHer[2]);
 				const near = 0.26 - 0.06 * win(t, T('w:S4-04:take') - 0.1, 99, 0.6);
-				target = [face[0] + (toHer[0] / l) * near, 0.5 + 0.03 * Math.sin(t * 1.4), face[2] + (toHer[2] / l) * near];
-				target = lerp3(addv(swP, rotY([0.25, 0.75, 0.25], swRot)), target, raw.kneel);
-			} else target = raw.crouch > 0.3 ? INH_END : addv(swP, rotY([0.22, 0.85, 0.22], swRot));
+				const kt: V3 = [face[0] + (toHer[0] / l) * near, 0.5 + 0.03 * Math.sin(t * 1.4), face[2] + (toHer[2] / l) * near];
+				target = lerp3(carry, kt, raw.kneel);
+			}
+			target = lerp3(target, addv(INH_END, [0, 0.05, 0]), ease((raw.crouch - 0.15) / 0.7));
 			sw = ik(STILLWELL, swP, sw, 1, target, 0.15);
 			const hp = handWorld(STILLWELL, swP, sw, 1);
-			inhP = addv(hp, [0, 0.04, 0]);
-			inhR = [0.2, swRot + Math.PI, 0];
+			// the grab: the inhaler slides the last few centimetres into her fingers and turns upright
+			const grab = ease((t - (PICK_T + 0.45)) / 0.25);
+			inhP = lerp3(INH_END, addv(hp, [0, 0.04, 0]), grab);
+			const r0: V3 = [Math.PI / 2, 2.1 + 1.5, 0];
+			const r1y = r0[1] + wrapPi(swRot + Math.PI - r0[1]);
+			inhR = [lerp(r0[0], 0.2, grab), lerp(r0[1], r1y, grab), 0];
 		}
 	}
-	// pick-up: her hand reaches the inhaler on the road
-	if (t >= PICK_T && t < PICK_T + 0.45) {
-		sw = ik(STILLWELL, swP, sw, 1, addv(INH_END, [0, 0.05, 0]), 0.6);
+	// pick-up: her arm reaches down to the inhaler on the road (eased in from wherever the arm was)
+	if (t >= PICK_T - 0.15 && t < PICK_T + 0.45) {
+		const cur = handWorld(STILLWELL, swP, sw, 1);
+		sw = ik(STILLWELL, swP, sw, 1, lerp3(cur, addv(INH_END, [0, 0.05, 0]), ease((t - (PICK_T - 0.15)) / 0.4)), 0.6);
 	}
 	// Owen on the road: both hands on the asphalt, the right one sweeping for the inhaler
 	if (t >= FALL.s) {
