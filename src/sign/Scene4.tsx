@@ -208,6 +208,24 @@ const cameraAt = (f: Frame): (Cam & {idx: number; pov: boolean; shake: number}) 
 	if (!c) {
 		for (let k = i - 1; k >= 0 && !c; k--) c = evalShot(SHOTS[k], f);
 		if (!c) return null;
+	} else if (s.k !== 'cam') {
+		// aim at a target averaged over +-2 frames inside this shot: head nods and syllable bobs
+		// no longer twitch the whole frame, while cuts stay sharp (pure function of t)
+		const W = [1, 2, 3, 2, 1];
+		const acc: V3 = [0, 0, 0];
+		let ws = 0;
+		for (let j = -2; j <= 2; j++) {
+			const tt = t + j / 30;
+			if (shotIndex(tt) !== i) continue;
+			const cc = j === 0 ? c : evalShot(s, frameAt(tt));
+			if (!cc) continue;
+			const w = W[j + 2];
+			acc[0] += cc.tgt[0] * w;
+			acc[1] += cc.tgt[1] * w;
+			acc[2] += cc.tgt[2] * w;
+			ws += w;
+		}
+		if (ws > 0) c = {...c, tgt: [acc[0] / ws, acc[1] / ws, acc[2] / ws]};
 	}
 	// a living, hand-held camera (calmer once the world has stopped)
 	const hh = (s.k === 'pov' ? 0.6 : 1) * (f.frozen ? 0.6 : 1);
