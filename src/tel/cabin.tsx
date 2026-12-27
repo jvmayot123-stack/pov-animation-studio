@@ -225,6 +225,67 @@ export const Door: React.FC<{c: V3; w: number; h: number; axis: 'x' | 'z'; open?
 };
 
 // ---------- furniture & props ----------
+// a small child's hand: palm, four fingers and a thumb (decal in its own plane, +z out)
+export const HandPrint: React.FC<{a: number; col?: string; s?: number}> = ({a, col = '#3a1d18', s: k = 1}) => {
+	const o = Math.round(8 * 0.85 * a) / 8;
+	const m = mat(col, {opacity: o});
+	return (
+		<group scale={k}>
+			<mesh scale={[1, 1.15, 1]} geometry={G.circle(0.033, 16)} material={m} />
+			{[-0.024, -0.008, 0.008, 0.024].map((fx, i) => (
+				<mesh key={i} position={[fx, 0.05 + (i === 0 || i === 3 ? -0.006 : 0), 0]} scale={[0.55, 1.6, 1]} geometry={G.circle(0.011, 10)} material={m} />
+			))}
+			<mesh position={[-0.042, 0.0, 0]} rotation={[0, 0, 0.8]} scale={[0.55, 1.5, 1]} geometry={G.circle(0.011, 10)} material={m} />
+		</group>
+	);
+};
+// wet bare footprints: small, alternating left/right, from the back door to the rug; `n` 0..1 reveals them in order
+export const PRINT_PATH: V3[] = [
+	[2.05, 0, -2.45],
+	[1.75, 0, -1.9],
+	[1.25, 0, -1.4],
+	[0.7, 0, -1.05],
+	[0.15, 0, -0.75],
+	[-0.2, 0, -0.5],
+];
+const pathAt = (u: number): [V3, number] => {
+	const P = PRINT_PATH;
+	const segs = P.length - 1;
+	const x = Math.min(segs - 1e-6, Math.max(0, u * segs));
+	const i = Math.floor(x);
+	const f = x - i;
+	const a = P[i];
+	const b = P[i + 1];
+	return [[a[0] + (b[0] - a[0]) * f, 0, a[2] + (b[2] - a[2]) * f], Math.atan2(b[0] - a[0], b[2] - a[2])];
+};
+export const FootPrints: React.FC<{n: number; puddle?: number}> = ({n, puddle = 0}) => {
+	const N = 15;
+	const m = mat('#1a1410', {opacity: 0.7});
+	return (
+		<group>
+			{Array.from({length: N}, (_, i) => {
+				const u = i / (N - 1);
+				if (u > n + 1e-6) return null;
+				const [p, a] = pathAt(u);
+				const sd = i % 2 ? 1 : -1;
+				const ox = Math.cos(a) * 0.06 * sd;
+				const oz = -Math.sin(a) * 0.06 * sd;
+				return (
+					<group key={i} position={[p[0] + ox, 0.008, p[2] + oz]} rotation={[-Math.PI / 2, 0, a + Math.PI]}>
+						<mesh scale={[0.75, 1.3, 1]} geometry={G.circle(0.036, 14)} material={m} />
+						<mesh position={[0, -0.06, 0]} scale={[0.8, 1, 1]} geometry={G.circle(0.024, 12)} material={m} />
+						{[-0.022, -0.008, 0.006, 0.018].map((fx, j) => (
+							<mesh key={j} position={[fx, 0.055 - j * 0.004, 0]} geometry={G.circle(0.008, 8)} material={m} />
+						))}
+					</group>
+				);
+			})}
+			{puddle > 0.01 ? (
+				<mesh position={[-0.2, 0.011, -0.45]} rotation={[-Math.PI / 2, 0, 0.4]} scale={[1.3 * puddle, 0.8 * puddle, 1]} geometry={G.circle(0.28, 28)} material={mat('#0b1014', {sheen: true, opacity: 0.85})} />
+			) : null}
+		</group>
+	);
+};
 const Couch: React.FC<{p: V3; rotY: number; handprint?: number}> = ({p, rotY, handprint = 0}) => {
 	const fab = '#6a3b33';
 	const L = 2.0;
@@ -283,7 +344,7 @@ const SideTable: React.FC<{p: V3; lampOn: number}> = ({p, lampOn}) => (
 		{/* the dead lamp: base, stem and a cream shade (lights up when the power comes back) */}
 		<Part g={G.cyl(0.07, 0.09, 0.05, 16)} c="#3a3228" p={[0, 0.63, 0]} ink={0.003} sheen />
 		<Part g={G.cyl(0.012, 0.012, 0.3, 8)} c="#b08a4a" p={[0, 0.8, 0]} ink={false} />
-		<mesh position={[0, 0.98, 0]} geometry={G.cyl(0.1, 0.17, 0.2, 20)} material={mat('#efe2c2', {emissive: lampOn > 0.5 ? 0.9 : 0})} />
+		<mesh position={[0, 0.98, 0]} geometry={G.cyl(0.1, 0.17, 0.2, 20)} material={lampOn > 0.5 ? mat('#ffe9bf', {emissive: 0.9}) : mat('#8f8672')} />
 		<mesh position={[0, 0.98, 0]} geometry={G.cyl(0.1, 0.17, 0.2, 20)} material={setInk(0.004)} />
 		{/* a paperback and a mug */}
 		<Part g={G.box(0.15, 0.03, 0.21)} c="#2a5a8a" p={[-0.1, 0.62, 0.08]} r={[0, 0.4, 0]} ink={0.003} />
@@ -425,7 +486,7 @@ const CoatHooks: React.FC = () => {
 			{[-2.65, -2.35, -2.05].map((x, i) => (
 				<group key={i}>
 					<Part g={G.cyl(0.012, 0.012, 0.08, 6)} c="#2a2a2a" p={[x, 1.72, z - 0.05]} r={[Math.PI / 2, 0, 0]} ink={false} />
-					{i !== 1 ? <Part g={G.capsule(0.13, 0.55, 10)} c={i ? '#3a4a6a' : '#7a3a2a'} p={[x, 1.33, z - 0.12]} s={[1, 1, 0.55]} ink={0.006} /> : null}
+					{i !== 1 ? <><Part g={G.torus(0.025, 0.006, Math.PI * 2, 10)} c="#2a2a2a" p={[x, 1.66, z - 0.1]} ink={false} shadow={false} /><Part g={G.capsule(0.13, 0.55, 10)} c={i ? '#3a4a6a' : '#7a3a2a'} p={[x, 1.33, z - 0.12]} s={[1, 1, 0.55]} ink={0.006} /></> : null}
 				</group>
 			))}
 			{/* Uncle Ray's rain boots */}
@@ -458,7 +519,7 @@ const Closet: React.FC<{open: number; t: number}> = ({open, t}) => {
 			))}
 			<Part g={G.cyl(0.012, 0.012, 1.3, 8)} c="#a88a5a" p={[x1 - 0.12, 0.66, z1 - 0.1]} r={[0.12, 0, -0.1]} ink={0.003} />
 			<Part g={G.cone(0.1, 0.24, 10)} c="#c9a04a" p={[x1 - 0.06, 0.12, z1 - 0.18]} r={[Math.PI, 0, 0]} ink={0.004} />
-			<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telScratchM', TT.scratchDoor())} back={pmat('telRulesM', TT.rulesDoor())} />
+			<Door c={[(CAB.closetDoor.x[0] + CAB.closetDoor.x[1]) / 2, 0, CAB.Z1 + 0.02]} w={CAB.closetDoor.x[1] - CAB.closetDoor.x[0]} h={CAB.closetDoor.y[1]} axis="x" open={open} hinge={1} swing={1} face={pmat('telInsideM', TT.rulesDoor())} back={boardMat('#6b4529', 4, 0.8, 2.0)} />
 		</group>
 	);
 };
@@ -531,13 +592,26 @@ const Bathroom: React.FC<{water: number; flash: number; bubble: number; t: numbe
 			<mesh position={[(x0 + x1) / 2, 0.003, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(x1 - x0, z1 - z0)} material={pmat('telBathFloor', TT.tiles([4, 4]))} receiveShadow />
 			{/* clawfoot tub: rounded white shell, a dark rim, four brass feet, faucet on the far end */}
 			<group position={tub}>
-				<Part g={G.rbox(TW, 0.46, TL, 0.22, 5)} c="#f1efe8" p={[0, 0.36, 0]} ink={0.008} sheen />
-				<mesh position={[0, TUB_TOP - 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(TW - 0.1, TL - 0.1)} material={mat('#d8d4c8')} />
+				<Part g={G.rbox(TW, 0.2, TL, 0.09, 4)} c="#f1efe8" p={[0, 0.22, 0]} ink={0.008} sheen />
+				{[1, -1].map((sd) => (
+					<Part key={'tw' + sd} g={G.rbox(0.07, TUB_TOP - 0.15, TL, 0.035, 3)} c="#f1efe8" p={[sd * (TW / 2 - 0.035), 0.15 + (TUB_TOP - 0.15) / 2, 0]} ink={0.007} sheen />
+				))}
+				{[1, -1].map((sd) => (
+					<Part key={'te' + sd} g={G.rbox(TW, TUB_TOP - 0.15, 0.08, 0.04, 3)} c="#f1efe8" p={[0, 0.15 + (TUB_TOP - 0.15) / 2, sd * (TL / 2 - 0.04)]} ink={0.007} sheen />
+				))}
+				<mesh position={[0, 0.325, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(TW - 0.14, TL - 0.16)} material={mat('#cfd3cf')} />
 				{[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], i) => (
 					<Part key={i} g={G.sphere(0.05, 10)} c="#b08a4a" p={[a * (TW / 2 - 0.1), 0.06, b * (TL / 2 - 0.18)]} s={[1, 1.4, 1]} ink={0.004} sheen />
 				))}
-				<Part g={G.cyl(0.016, 0.016, 0.3, 8)} c="#c9b07a" p={[0.24, 0.75, 0]} ink={0.003} sheen />
-				<Part g={G.cyl(0.014, 0.014, 0.16, 8)} c="#c9b07a" p={[0.18, 0.9, 0]} r={[0, 0, Math.PI / 2]} ink={0.003} sheen />
+				<Part g={G.cyl(0.016, 0.016, 0.2, 8)} c="#c9b07a" p={[0, 0.72, -TL / 2 + 0.03]} ink={0.003} sheen />
+				<Part g={G.torus(0.07, 0.014, Math.PI, 12)} c="#c9b07a" p={[0, 0.82, -TL / 2 + 0.1]} r={[0, Math.PI / 2, 0]} ink={0.003} sheen />
+				<Part g={G.cyl(0.018, 0.012, 0.05, 8)} c="#c9b07a" p={[0, 0.79, -TL / 2 + 0.17]} ink={0.003} sheen />
+				{[1, -1].map((sd) => (
+					<group key={'tp' + sd}>
+						<Part g={G.cyl(0.012, 0.012, 0.08, 8)} c="#c9b07a" p={[sd * 0.12, 0.67, -TL / 2 + 0.03]} ink={0.003} sheen />
+						<Part g={G.cyl(0.03, 0.03, 0.02, 10)} c="#e8e2d2" p={[sd * 0.12, 0.72, -TL / 2 + 0.03]} ink={0.003} />
+					</group>
+				))}
 				{/* black lake water filling the tub, bubbling (Part 6) */}
 				{water > 0.01 ? (
 					<group>
@@ -583,9 +657,9 @@ const gableGeo = () =>
 		g.translate(0, 0, -0.12);
 		return g;
 	});
-export const Exterior: React.FC<{t: number; flash: number}> = ({t, flash}) => {
+export const Exterior: React.FC<{t: number; flash: number; glow?: number}> = ({t, flash, glow = 1}) => {
 	const sky = useMemo(() => new THREE.MeshBasicMaterial({map: TT.nightSky(), side: THREE.BackSide, toneMapped: false, fog: false}), []);
-	sky.color.setScalar(0.55 + 2.2 * flash); // set every frame: a pure function of `flash`
+	sky.color.setScalar(0.95 + 1.6 * flash); // set every frame: a pure function of `flash`
 	const D = CAB.dock;
 	const L = CAB.lake;
 	const planks: React.ReactNode[] = [];
@@ -611,6 +685,14 @@ export const Exterior: React.FC<{t: number; flash: number}> = ({t, flash}) => {
 	return (
 		<group>
 			<mesh geometry={G.sphere(80, 24)} material={sky} />
+			{/* warm lantern glow in the windows, seen only from outside (one-sided planes facing out) */}
+			{glow > 0.02
+				? [
+						{c: [(CAB.lakeWin.x[0] + CAB.lakeWin.x[1]) / 2, (CAB.lakeWin.y[0] + CAB.lakeWin.y[1]) / 2, CAB.Z0 + 0.06] as V3, w: CAB.lakeWin.x[1] - CAB.lakeWin.x[0], h: CAB.lakeWin.y[1] - CAB.lakeWin.y[0], ry: Math.PI},
+						{c: [CAB.X0 + 0.06, (CAB.westWin.y[0] + CAB.westWin.y[1]) / 2, (CAB.westWin.z[0] + CAB.westWin.z[1]) / 2] as V3, w: CAB.westWin.z[1] - CAB.westWin.z[0], h: CAB.westWin.y[1] - CAB.westWin.y[0], ry: -Math.PI / 2},
+						{c: [CAB.X1 - 0.06, (CAB.kitWin.y[0] + CAB.kitWin.y[1]) / 2, (CAB.kitWin.z[0] + CAB.kitWin.z[1]) / 2] as V3, w: CAB.kitWin.z[1] - CAB.kitWin.z[0], h: CAB.kitWin.y[1] - CAB.kitWin.y[0], ry: Math.PI / 2},
+					].map((wv, i) => <mesh key={'wg' + i} position={wv.c} rotation={[0, wv.ry, 0]} geometry={G.plane(wv.w, wv.h)} material={mat('#ffb45e', {flat: true, opacity: Math.round(glow * 0.8 * 10) / 10})} />)
+				: null}
 			{/* ground: dark wet grass, a slope down to the water's edge */}
 			<mesh position={[3, -0.02, 6]} rotation={[-Math.PI / 2, 0, 0]} geometry={G.plane(80, 30)} material={mat('#24321f')} receiveShadow />
 			<mesh position={[3, -0.3, L.shoreZ + 3.2]} rotation={[-Math.PI / 2 + 0.09, 0, 0]} geometry={G.plane(80, 6.6)} material={mat('#2a3322')} receiveShadow />
@@ -662,11 +744,15 @@ export type CabinProps = {
 	frontShake?: number;
 	photoFall?: number[];
 	handprint?: number;
+	winHand?: number; // the small wet handprint on the west window (Part 2)
+	prints?: number; // wet footprints from the back door to the rug, 0..1 revealed
+	puddle?: number;
 	tubWater?: number;
 	tubBubble?: number;
 	exterior?: boolean;
+	winGlow?: number; // lantern light in the windows seen from outside
 };
-export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, tubWater = 0, tubBubble = 0, exterior = true}) => {
+export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1, doors = {}, frontShake = 0, photoFall, handprint = 0, winHand = 0, prints = 0, puddle = 0, tubWater = 0, tubBubble = 0, exterior = true, winGlow = 1}) => {
 	const H = CAB.H;
 	const {X0, X1, Z0, Z1} = CAB;
 	const holesN: Hole[] = [
@@ -716,13 +802,19 @@ export const Cabin: React.FC<CabinProps> = ({t, flash = 0, power = 0, ember = 1,
 			<PhotoWall fall={photoFall} />
 			<CoatHooks />
 			<Couch p={CAB.couch} rotY={Math.PI} handprint={handprint} />
+			{winHand > 0.01 ? (
+				<group position={[X0 - 0.03, CAB.westWin.y[0] + 0.32, 1.2]} rotation={[0, Math.PI / 2, 0.15]}>
+					<HandPrint a={winHand} col="#d8e6ee" />
+				</group>
+			) : null}
+			{prints > 0.01 || puddle > 0.01 ? <FootPrints n={prints} puddle={puddle} /> : null}
 			<Armchair p={[-2.35, 0, 1.05]} rotY={Math.PI * 0.78} />
 			<SideTable p={[1.3, 0, 1.35]} lampOn={power} />
 			<Bookshelf p={[0.95, 0, Z0 + 0.25]} rotY={0} />
 			<Closet open={doors.closet ?? 0} t={t} />
 			<Hallway bed1={doors.bed1 ?? 0} bed2={doors.bed2 ?? 0} bathOpen={doors.bath ?? 1.3} />
 			<Bathroom water={tubWater} flash={flash} bubble={tubBubble} t={t} />
-			{exterior ? <Exterior t={t} flash={flash} /> : null}
+			{exterior ? <Exterior t={t} flash={flash} glow={winGlow} /> : null}
 		</group>
 	);
 };

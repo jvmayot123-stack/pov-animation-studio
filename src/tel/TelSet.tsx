@@ -7,6 +7,7 @@ import {Kid, HeroCtx, gripWorld} from '../sign/Kid';
 import {SAM, TESSA, MILO, JADA, BEN, PIP, SCALE} from './cast';
 import {Lantern} from './props';
 import {Cabin, CAB} from './cabin';
+import {TelLights, Beam} from './lights';
 import {INK_FOCAL, INK_RES} from '../sign/toon';
 import {Lens} from '../sign/post';
 import {V3, faceTo} from '../sign/kit';
@@ -33,7 +34,7 @@ export const VIEWS: {name: string; pos: V3; tgt: V3; fov: number}[] = [
 	{name: 'kitchen + back door + hallway', pos: [-1.6, 1.45, 0.6], tgt: [2.4, 1.0, -0.9], fov: 56},
 	{name: 'hallway to the bathroom', pos: [2.4, 1.35, 0.7], tgt: [7.6, 1.0, 0.7], fov: 48},
 	{name: 'bathroom tub', pos: [7.3, 1.6, 1.8], tgt: [8.8, 0.45, 0.4], fov: 55},
-	{name: 'closet POV (inside, facing the door)', pos: [2.1, 1.05, 3.45], tgt: [2.1, 0.75, 2.6], fov: 60},
+	{name: 'closet POV (inside, facing the door)', pos: [2.05, 1.0, 3.12], tgt: [2.1, 0.85, 2.4], fov: 62},
 	{name: 'exterior wide: cabin by the lake', pos: [9.5, 3.2, -13], tgt: [1.0, 1.0, -2.0], fov: 46},
 ];
 const KIDS = [
@@ -44,61 +45,41 @@ const KIDS = [
 	{look: JADA, key: 'JADA'},
 	{look: BEN, key: 'BEN'},
 ];
-// six kids sitting in a gentle arc on the rug, facing the middle
-const seat = (i: number): V3 => {
-	const a = -0.9 + (i / 5) * 1.8;
-	return [CAB.rug[0] + Math.sin(a) * 1.0, 0, CAB.rug[2] + 0.35 - Math.cos(a) * 0.55];
+// six kids sitting in an arc on the south half of the rug, facing its middle (Pip at +x: screen-left from the lake side)
+export const ARC_C: V3 = [-0.2, 0, -0.55];
+export const seat = (i: number): V3 => {
+	const a = ((80 - i * 32) * Math.PI) / 180;
+	return [ARC_C[0] + Math.sin(a) * 1.15, 0, ARC_C[2] + Math.cos(a) * 1.15];
 };
-const World: React.FC<{flash: number; power: number; t: number}> = ({flash, power, t}) => {
-	const mid: V3 = [CAB.rug[0], 0, CAB.rug[2] - 0.3];
+const World: React.FC<{flash: number; power: number; t: number; view: number}> = ({flash, power, t, view}) => {
+	const mid: V3 = ARC_C;
 	const pipPos = seat(0);
 	const pipPose = {rotY: faceTo(pipPos, mid), sit: 1, armR: [0.5, 0.2] as [number, number], elbowR: 0.6, openR: 0.05, gripR: 0.006, tearT: t, mouth: 'smile' as const, grin: 0.6};
 	const lg = gripWorld(PIP, pipPos, pipPose, -1, SCALE.PIP);
 	return (
 		<>
-			<Cabin t={t} flash={flash} power={power} doors={{closet: 0, bath: 1.2}} />
+			<Cabin t={t} flash={flash} power={power} doors={{closet: view === 6 ? 0 : 0, bath: 1.2}} winHand={1} prints={view === 3 ? 1 : 0} puddle={view === 0 ? 0.8 : 0} handprint={1} />
 			<HeroCtx.Provider value>
 				{KIDS.map((k, i) => {
 					const p = seat(i);
 					const pose = i === 0 ? pipPose : {rotY: faceTo(p, mid), sit: 1, mouth: 'line' as const, brow: 0.3};
 					return <Kid key={k.key} look={k.look} position={p} pose={pose} scale={SCALE[k.key]} />;
 				})}
-				<Lantern p={lg} on={1} />
+				<Lantern p={lg} on={1} light={false} />
 			</HeroCtx.Provider>
 		</>
 	);
 };
-const Lights: React.FC<{flash: number; power: number}> = ({flash, power}) => (
-	<>
-		<ambientLight color="#2c3858" intensity={0.22 + 0.5 * power} />
-		<hemisphereLight args={['#3a4a6a', '#1a1410', 0.3 + 0.4 * power]} />
-		{/* moonlight / lightning from the lake side: comes in through the north windows only */}
-		<directionalLight
-			ref={(l) => {
-				if (l) {
-					l.target.position.set(1, 0, 0);
-					l.target.updateMatrixWorld();
-					l.shadow.camera.updateProjectionMatrix();
-				}
-			}}
-			position={[4, 9, -12]}
-			color={flash > 0.05 ? '#dce8ff' : '#7f98c8'}
-			intensity={0.55 + 4.5 * flash}
-			castShadow
-			shadow-mapSize={[2048, 2048]}
-			shadow-camera-left={-11}
-			shadow-camera-right={11}
-			shadow-camera-top={11}
-			shadow-camera-bottom={-11}
-			shadow-camera-far={45}
-			shadow-bias={-0.0005}
-			shadow-normalBias={0.03}
-		/>
-		{/* embers */}
-		<pointLight position={[CAB.X0 + 0.5, 0.35, (CAB.fire.z[0] + CAB.fire.z[1]) / 2]} color="#ff5a1e" intensity={1.4} distance={4.5} decay={2} />
-		{power > 0.5 ? <pointLight position={[-0.2, CAB.H - 0.7, -0.3]} color="#ffe2b0" intensity={9} distance={12} decay={2} /> : null}
-	</>
-);
+const lanternFlame = (): V3 => {
+	const p = seat(0);
+	const pose = {rotY: faceTo(p, ARC_C), sit: 1, armR: [0.5, 0.2] as [number, number], elbowR: 0.6, openR: 0.05, gripR: 0.006};
+	const g = gripWorld(PIP, p, pose, -1, SCALE.PIP);
+	return [g[0], g[1] - 0.12, g[2]];
+};
+const BEAMS: Record<number, Beam[]> = {
+	4: [{p: [3.0, 1.2, 0.7], at: [7.6, 0.7, 0.8], on: 1}],
+	5: [{p: [7.4, 1.3, 1.6], at: [8.7, 0.5, 0.6], on: 1}],
+};
 export const TelSet: React.FC = () => {
 	const ip = getInputProps() as {view?: number; flash?: number; power?: number};
 	const v = VIEWS[ip.view ?? 0];
@@ -108,10 +89,10 @@ export const TelSet: React.FC = () => {
 		<AbsoluteFill style={{background: '#000'}}>
 			<ThreeCanvas width={1920} height={1080} shadows gl={{antialias: true, preserveDrawingBuffer: true}}>
 				<Cam pos={v.pos} tgt={v.tgt} fov={v.fov} />
-				<fog attach="fog" args={['#0c1220', 14, 70]} />
-				<Lights flash={flash} power={power} />
-				<World flash={flash} power={power} t={3.2} />
-				<Lens k={0.08} vig={0.5} sat={1.08} lift={0.18} vigColor="#0a0c18" />
+				<fog attach="fog" args={[(ip.view ?? 0) === 7 ? '#22345e' : '#0c1220', (ip.view ?? 0) === 7 ? 18 : 14, (ip.view ?? 0) === 7 ? 90 : 70]} />
+				<TelLights flash={flash} power={power} lantern={lanternFlame()} beams={BEAMS[ip.view ?? 0] ?? []} ext={(ip.view ?? 0) === 7 ? 1 : 0} />
+				<World flash={flash} power={power} t={3.2} view={ip.view ?? 0} />
+				<Lens k={0.06} vig={0.42} sat={1.12} lift={0.4} exposure={1.12} contrast={0.18} vigColor="#16203e" shadowTint="#1c3a8a" shadowK={0.16} />
 			</ThreeCanvas>
 			<div style={{position: 'absolute', left: 24, top: 18, fontFamily: 'sans-serif', fontSize: 30, color: '#fff', textShadow: '0 0 6px #000'}}>{v.name}</div>
 		</AbsoluteFill>

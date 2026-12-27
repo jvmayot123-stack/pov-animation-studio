@@ -352,7 +352,7 @@ export const TT = {
 		}),
 	// closet door, the living-room side: three rules scratched into the dark wood
 	rulesDoor: () =>
-		paint('telRules', 512, 1024, (c, r) => {
+		paint('telRules2', 512, 1024, (c, r) => {
 			const bw = 512 / 4;
 			for (let i = 0; i < 4; i++) {
 				c.fillStyle = shadeHex('#5a3a22', 1, r, 0.08);
@@ -377,6 +377,38 @@ export const TT = {
 				c.fillText(s, 0, 0);
 				c.restore();
 			});
+			// claw scratches all the way down the lower half (someone small, trying to get out)
+			for (let g = 0; g < 18; g++) {
+				const x0 = 50 + r() * 400;
+				const y0 = 700 + r() * 120;
+				const len = 90 + r() * 140;
+				for (let f = 0; f < 4; f++) {
+					const x = x0 + f * 10;
+					c.strokeStyle = 'rgba(20,10,4,0.9)';
+					c.lineWidth = 4;
+					c.beginPath();
+					c.moveTo(x + 1, y0 + 2);
+					c.quadraticCurveTo(x + 6, y0 + len * 0.5, x + (r() - 0.5) * 10, y0 + len);
+					c.stroke();
+					c.strokeStyle = '#d8b88c';
+					c.lineWidth = 2;
+					c.beginPath();
+					c.moveTo(x, y0);
+					c.quadraticCurveTo(x + 5, y0 + len * 0.5, x + (r() - 0.5) * 10, y0 + len - 2);
+					c.stroke();
+				}
+			}
+			// and right at the bottom, small and wobbly: a name
+			c.save();
+			c.translate(256, 985);
+			c.rotate(-0.03);
+			c.font = '700 34px "Courier New", monospace';
+			c.textAlign = 'center';
+			c.fillStyle = 'rgba(20,10,4,0.9)';
+			c.fillText('P  I  P', 2, 2);
+			c.fillStyle = '#ecd3aa';
+			c.fillText('P  I  P', 0, 0);
+			c.restore();
 		}),
 	// closet door, the inside: claw scratches all the way down, and P I P carved small at the bottom
 	scratchDoor: () =>
@@ -461,21 +493,36 @@ export const TT = {
 		}),
 	// night storm sky over the lake
 	nightSky: () =>
-		paint('telSky', 1024, 512, (c, r) => {
+		paint('telSky2', 1024, 512, (c, r) => {
 			const g = c.createLinearGradient(0, 0, 0, 512);
-			g.addColorStop(0, '#0c1424');
-			g.addColorStop(0.6, '#1e2c44');
-			g.addColorStop(1, '#2c3a52');
+			g.addColorStop(0, '#101c3e');
+			g.addColorStop(0.55, '#27407a');
+			g.addColorStop(1, '#4a64a0');
 			c.fillStyle = g;
 			c.fillRect(0, 0, 1024, 512);
-			for (let i = 0; i < 40; i++) {
+			// storm clouds: soft lighter blobs
+			for (let i = 0; i < 46; i++) {
 				const x = r() * 1024;
-				const y = 60 + r() * 300;
-				const gg = c.createRadialGradient(x, y, 0, x, y, 80 + r() * 140);
-				gg.addColorStop(0, 'rgba(70,86,112,0.5)');
-				gg.addColorStop(1, 'rgba(70,86,112,0)');
+				const y = 50 + r() * 300;
+				const gg = c.createRadialGradient(x, y, 0, x, y, 70 + r() * 150);
+				gg.addColorStop(0, 'rgba(120,140,190,0.42)');
+				gg.addColorStop(1, 'rgba(120,140,190,0)');
 				c.fillStyle = gg;
 				c.fillRect(0, 0, 1024, 512);
+			}
+			// the moon behind thin cloud (north, over the lake: u ~ 0.75)
+			const mx = 770;
+			const my = 150;
+			const mg = c.createRadialGradient(mx, my, 0, mx, my, 120);
+			mg.addColorStop(0, 'rgba(235,240,255,0.95)');
+			mg.addColorStop(0.12, 'rgba(210,222,255,0.8)');
+			mg.addColorStop(0.3, 'rgba(150,170,230,0.35)');
+			mg.addColorStop(1, 'rgba(150,170,230,0)');
+			c.fillStyle = mg;
+			c.fillRect(0, 0, 1024, 512);
+			for (let i = 0; i < 70; i++) {
+				c.fillStyle = `rgba(230,236,255,${0.3 + r() * 0.5})`;
+				c.fillRect(r() * 1024, r() * 200, 1.5, 1.5);
 			}
 		}),
 };

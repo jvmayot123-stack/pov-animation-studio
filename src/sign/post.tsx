@@ -19,6 +19,8 @@ export type LensProps = {
 	sat?: number; // saturation multiplier
 	exposure?: number;
 	contrast?: number;
+	shadowTint?: string; // colour pushed into the shadows (warm/cool split), off by default
+	shadowK?: number;
 };
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FS = `
@@ -26,7 +28,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tDiffuse;
 uniform vec2 uAspect; uniform float uK; uniform float uCA; uniform float uVig; uniform vec3 uVigC;
-uniform float uDanger; uniform vec3 uDangerC; uniform float uLift; uniform float uSat; uniform float uExp; uniform float uCon;
+uniform float uDanger; uniform vec3 uDangerC; uniform float uLift; uniform float uSat; uniform float uExp; uniform float uCon; uniform vec3 uShC; uniform float uShK;
 vec2 warp(vec2 uv, float k){
   vec2 p = (uv - 0.5) * uAspect;
   float r2 = dot(p, p);
@@ -47,6 +49,8 @@ void main(){
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(mix(vec3(l), col, uSat), 0.0);
   col = col + uLift * (1.0 - col) * 0.06;
+  float sh = 1.0 - smoothstep(0.0, 0.45, l);
+  col = col + uShC * sh * uShK;
   vec3 sc = clamp(col, 0.0, 1.0);
   col = mix(col, sc * sc * (3.0 - 2.0 * sc), uCon);
   // vignette: darkened, tinted corners
@@ -82,6 +86,8 @@ export const Lens: React.FC<LensProps> = (pr) => {
 				uSat: {value: 1},
 				uExp: {value: 1},
 				uCon: {value: 0},
+				uShC: {value: new THREE.Color()},
+				uShK: {value: 0},
 			},
 		});
 		const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
@@ -107,6 +113,8 @@ export const Lens: React.FC<LensProps> = (pr) => {
 		u.uCon.value = pr.contrast ?? 0.22;
 		u.uSat.value = pr.sat ?? 1.06;
 		u.uExp.value = pr.exposure ?? 1.06;
+		u.uShC.value.set(pr.shadowTint ?? '#000000');
+		u.uShK.value = pr.shadowK ?? 0;
 		gl.setRenderTarget(res.rt);
 		gl.clear();
 		gl.render(scene, camera);
