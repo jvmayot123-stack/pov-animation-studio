@@ -305,7 +305,7 @@ const surfZ = (R: number, x: number, y: number) => {
 
 // ------------------------- face -------------------------
 // big white eyeballs that stick out of the face, small black pupils, skin eyelids that roll down over them
-const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; ex: number; ey: number; pupilK: number; inset: number}> = ({side, R, skin, open, sq, pupil, es, brow, ex, ey, pupilK, inset}) => {
+const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: number; pupil: [number, number]; es: number; brow: number; ex: number; ey: number; pupilK: number; inset: number; ring?: boolean}> = ({side, R, skin, open, sq, pupil, es, brow, ex, ey, pupilK, inset, ring}) => {
 	const low = useContext(LowCtx);
 	const seg = low ? 14 : 26;
 	// Part 3 size: eyeballs ~0.3 of the head radius, set high and close together
@@ -321,21 +321,30 @@ const Eye: React.FC<{side: 1 | -1; R: number; skin: string; open: number; sq: nu
 	// wide open: the lid rolls fully back out of sight (plain white eyes, like the old videos)
 	const lidA = lerp(-1.62 + 0.4 * Math.max(0, -brow), -meet, shut);
 	const lowB = lerp(-1.5, meet, shut);
-	const pdir: V3 = [pupil[0] * 0.42, pupil[1] * 0.42 + 0.02, 1];
-	const pl = Math.hypot(...pdir);
-	const pd: V3 = [pdir[0] / pl, pdir[1] / pl, pdir[2] / pl];
+	// turn the eyeball to follow the curve of the head, so it sits evenly in the face (its outer edge
+	// no longer sinks under the skin and leaves a stray dark outline arc beside the eye)
+	const zs = surfZ(R, x, y);
+	const ry = Math.atan2(x / (HX * HX), zs / (HZ * HZ)) * 0.8;
+	const rx = -Math.atan2(y / (HY * HY), zs / (HZ * HZ)) * 0.5;
+	const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)).invert();
+	const pv = new THREE.Vector3(pupil[0] * 0.42, pupil[1] * 0.42 + 0.02, 1).normalize().applyQuaternion(q);
+	const pd: V3 = [pv.x, pv.y, pv.z];
 	const pr = er * pupilK;
 	return (
-		<group position={[x, y, z]}>
-			<Part g={G.sphere(er, seg)} c="#ffffff" s={[1, 1.04, 0.9]} ink={R * 0.05} shadow={false} />
+		<group position={[x, y, z]} rotation={[rx, ry, 0]}>
+			<Part g={G.sphere(er, seg)} c="#ffffff" s={[1, 1.04, 0.9]} ink={ring ? false : R * 0.05} shadow={false} />
+			{/* kids: a clean outline ring hugging the front of the eyeball (a back-face hull leaked out as a loose
+			    dark crescent beside the eye where the face curves away) */}
+			{ring ? <Part g={G.torus(er * 0.985, R * 0.022, Math.PI * 2, low ? 24 : 44)} c="#0c0c10" flat p={[0, 0, er * 0.9 * 0.17]} s={[1, 1.04, 1]} ink={false} shadow={false} /> : null}
 			{open > 0.12 ? (
 				<>
 					<Part g={G.sphere(pr, low ? 10 : 16)} c="#0d0e12" ink={false} p={[pd[0] * er * 0.9, pd[1] * er * 0.94, pd[2] * er * 0.81]} s={[1, 1.08, 0.45]} shadow={false} />
 				</>
 			) : null}
 			{/* upper lid: a skin dome that rolls over the eyeball; its open rim reads as the lash line */}
-			<group rotation={[lidA, 0, side * 0.08]}>
-				<Part g={G.cap(er * 1.07, seg, 0.5)} c={skin} s={[1.02, 1, 0.94]} ink={R * 0.045} shadow={false} />
+			<group rotation={[lidA, 0, side * 0.08]} visible={lidA > -1.5}>
+				{/* rolled back inside the head when the eye is wide open: no outline then (it poked out beside the eye) */}
+				<Part g={G.cap(er * 1.07, seg, 0.5)} c={skin} s={[1.02, 1, 0.94]} ink={lidA > -1.15 ? R * 0.045 : false} shadow={false} />
 				{/* lash line along the lid rim (front half) + three lashes when shut */}
 				{shut > 0.12 || brow < -0.2 ? <Part g={G.torus(er * 1.07, R * 0.026, Math.PI, 20)} c="#1a1214" s={[1.02, 1, 0.94]} r={[Math.PI / 2, 0, 0]} ink={false} shadow={false} /> : null}
 				{open < 0.3
@@ -403,7 +412,7 @@ const Mouth: React.FC<{R: number; p: KidPose; skin: string; my: number}> = ({R, 
 // hair cap: the crown of a sphere down to an edge whose elevation changes around the head
 // (ef at the front, es at the sides, eb at the back), so the fringe, temples and nape are separate
 const hairCap = (r: number, seg: number, ef: number, es: number, eb: number) =>
-	G.shape(`hc${r.toFixed(4)}|${seg}|${ef.toFixed(3)}|${es.toFixed(3)}|${eb.toFixed(3)}`, () => {
+	G.shape(`hc2${r.toFixed(4)}|${seg}|${ef.toFixed(3)}|${es.toFixed(3)}|${eb.toFixed(3)}`, () => {
 		const c1 = (ef - eb) / 2;
 		const c0 = ((ef + eb) / 2 + es) / 2;
 		const c2 = ((ef + eb) / 2 - es) / 2;
@@ -417,9 +426,13 @@ const hairCap = (r: number, seg: number, ef: number, es: number, eb: number) =>
 			const edge = c0 + c1 * Math.cos(az) + c2 * Math.cos(2 * az);
 			const v = 1 - Math.asin(Math.min(1, Math.max(-1, y))) / (Math.PI / 2); // 0 crown .. 1 equator
 			const el = Math.PI / 2 - v * (Math.PI / 2 - edge);
+			// the last strip rolls inward and tucks into the head: no gap between hair and skin at the
+			// temples (through that gap the shell's inside outline showed as stray dark strands by the eyes)
+			const tq = Math.min(1, Math.max(0, (v - 0.8) / 0.2));
+			const rr = r * (1 - 0.11 * tq * tq * (3 - 2 * tq));
 			const hr = Math.cos(el);
 			const hl = Math.hypot(x, z) || 1;
-			pos.setXYZ(i, (x / hl) * hr * r, Math.sin(el) * r, (z / hl) * hr * r);
+			pos.setXYZ(i, (x / hl) * hr * rr, Math.sin(el) * rr, (z / hl) * hr * rr);
 		}
 		const nor = geo.attributes.normal;
 		for (let i = 0; i < pos.count; i++) {
@@ -428,129 +441,100 @@ const hairCap = (r: number, seg: number, ef: number, es: number, eb: number) =>
 		}
 		return geo;
 	});
+// the lowest front edge for a helmet so the fringe line sits just above the kids' eyeballs (eye outline
+// included) all along their top arc, instead of cutting through them. Pure numbers, memoised.
+const KID_EX = 0.36;
+const KID_EY = 0.27;
+const fcMemo = new Map<string, number>();
+const fringeClear = (a: number, side: number, r: number) => {
+	const key = `${a}|${side}|${r}`;
+	const hit = fcMemo.get(key);
+	if (hit !== undefined) return hit;
+	const es = 1.04;
+	const er = 0.32 * es;
+	const m = 0.045;
+	const edgeY = (ef: number, x: number) => {
+		const eb = -0.5;
+		const c1 = (ef - eb) / 2;
+		const c0 = ((ef + eb) / 2 + side) / 2;
+		const c2 = ((ef + eb) / 2 - side) / 2;
+		const xl = x / (HX * 1.03 * 1.02);
+		let el = ef;
+		for (let k = 0; k < 4; k++) {
+			const rr = r * Math.cos(el) * 1.02;
+			const az = Math.asin(Math.min(1, xl / rr));
+			el = c0 + c1 * Math.cos(az) + c2 * Math.cos(2 * az);
+		}
+		return (0.02 + 1.04 * r * Math.sin(el)) * HY * 0.98;
+	};
+	const ok = (ef: number) => {
+		for (let i = 0; i <= 24; i++) {
+			const x = KID_EX - er * 0.95 + (i / 24) * er * 1.9;
+			const u = (x - KID_EX) / er;
+			const ye = KID_EY + er * 1.04 * Math.sqrt(Math.max(0, 1 - u * u));
+			if (edgeY(ef, x) < ye + m) return false;
+		}
+		return true;
+	};
+	let out = a;
+	while (!ok(out) && out < a + 0.6) out += 0.01;
+	out = Math.round(out * 1000) / 1000;
+	fcMemo.set(key, out);
+	return out;
+};
 // smooth helmet hair with a clean fringe line (Part 3 look) + per-style extras
 const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 	const low = useContext(LowCtx);
-	const seg = low ? 16 : 40;
+	const seg = low ? 16 : 32;
 	const c = look.hair;
 	const c2 = shade(c, 0.88);
 	const st = look.hairStyle;
 	const W = R * 0.06;
-	const HR = R * 1.07;
-	// strand lines: darker on light hair, a cool lighter grey on black hair so they still read
-	const darkHair = new THREE.Color(c).getHSL({h: 0, s: 0, l: 0}).l < 0.2;
-	const strandC = darkHair ? mix(c, '#7a8299', 0.3) : shade(c, 0.74);
-	const tie = look.tie ?? '#f2c94c';
-	// a point on the hair shell: elevation el (0 = ear level, pi/2 = crown), azimuth az (0 = front, + = her left)
-	const on = (el: number, az: number, d = 1): V3 => [Math.sin(az) * Math.cos(el) * HR * d * 1.02, Math.sin(el) * HR * d * 1.04 + R * 0.02, Math.cos(az) * Math.cos(el) * HR * d * 0.99 - R * 0.02];
-	// tilted hemisphere: fringe at the front (elevation a), nape at the back, ear level at the sides
-	const helmet = (a: number, r = 1.07, side?: number) => <Part g={hairCap(R * r, seg, a, side ?? a * 0.62 + 0.06, -0.5)} c={c} p={[0, R * 0.02, -R * 0.02]} s={[1.02, 1.04, 0.99]} ink={W} sheen />;
-	// a round clump of hair that bulges a little out of the shell (gives the lumpy cartoon outline)
-	const clump = (key: string, el: number, az: number, rr: number, out = 0.06) => <Part key={key} g={G.sphere(R * rr, low ? 10 : 24)} c={c} p={on(el, az, (HR - R * rr + R * out) / HR)} ink={W * 0.8} sheen />;
-	// a flat lock lying on the shell (fringe pieces, sideburns)
-	const lock = (key: string, el: number, az: number, rr: number, sc: V3, roll = 0) => <Part key={key} g={G.sphere(R * rr, low ? 8 : 18)} c={c} p={on(el, az, 0.985)} s={sc} r={[-el, az, roll]} order="YXZ" ink={W * 0.65} sheen />;
-	// combed strand lines: meridian arcs from e0 (front) over the crown to e1
-	const strands = (azs: number[], e0: number, e1: number, col = strandC) =>
-		low ? null : (
-			<group position={[0, R * 0.02, -R * 0.02]} scale={[1.02, 1.04, 0.99]}>
-				{azs.map((az, i) => (
-					<Part key={'st' + i} g={G.torus(HR * 1.004, R * 0.014, e1 - e0, 28)} c={col} ink={false} shadow={false} r={[0, -Math.PI / 2 + az, e0]} />
-				))}
-			</group>
-		);
+	// tilted hemisphere: fringe at the front (elevation a), nape at the back (-a), ear level at the sides
+	const helmet = (a: number, r = 1.07, side?: number) => {
+		const sd = side ?? a * 0.62 + 0.06;
+		const a2 = look.bigEyes ? a : fringeClear(a, sd, r);
+		return <Part g={hairCap(R * r, seg, a2, sd, -0.5)} c={c} p={[0, R * 0.02, -R * 0.02]} s={[1.02, 1.04, 0.99]} ink={W} />;
+	};
 	if (st === 'spiky' || st === 'short')
 		return (
 			<group>
 				{helmet(0.46)}
-				{/* bushy top like the old Leo: big soft clumps over the crown and sides */}
-				{(
-					[
-						[1.12, 0, 0.36],
-						[0.98, 0.8, 0.33],
-						[0.98, -0.8, 0.33],
-						[0.7, 1.5, 0.3],
-						[0.7, -1.5, 0.3],
-						[0.85, 2.35, 0.32],
-						[0.85, -2.35, 0.32],
-						[1.05, 3.14, 0.34],
-						[0.35, 2.1, 0.28],
-						[0.35, -2.1, 0.28],
-					] as [number, number, number][]
-				).map(([el, az, rr], i) => clump('c' + i, el, az, rr))}
-				{/* fringe: rounded locks along the hairline, sweeping a little to one side */}
-				{[-0.66, -0.33, 0, 0.33, 0.66].map((az, i) => lock('f' + i, 0.5, az, 0.17, [1.35, 0.78, 0.42], -0.25))}
-				{strands([-0.55, -0.2, 0.15, 0.5], 0.66, 2.2)}
-				{st === 'spiky' ? [-0.35, 0, 0.35].map((x, i) => <Part key={i} g={G.sphere(R * 0.2, 12)} c={c2} p={[x * R, R * 0.66, R * 0.74]} s={[1.3, 0.55, 0.6]} r={[0.5, 0, 0]} ink={W * 0.6} sheen />) : null}
+				{/* a little top knot at the crown */}
+				<Part g={G.sphere(R * 0.2, 16)} c={c} p={[0, R * 1.02, -R * 0.42]} ink={W * 0.8} />
+				{st === 'spiky'
+					? [-0.35, 0, 0.35].map((x, i) => <Part key={i} g={G.sphere(R * 0.2, 12)} c={c2} p={[x * R, R * 0.66, R * 0.74]} s={[1.3, 0.55, 0.6]} r={[0.5, 0, 0]} ink={W * 0.6} />)
+					: null}
 			</group>
 		);
-	if (st === 'buzz') {
-		const ea = 0.56;
-		return (
-			<group>
-				{helmet(ea, 1.045)}
-				{/* crisp, slightly raised hairline edge across the forehead (a clean line-up) */}
-				{!low ? (
-					<group position={[0, R * 0.02, -R * 0.02]} scale={[1.02, 1.04, 0.99]}>
-						<Part g={G.torus(R * 1.045 * Math.cos(ea + 0.03), R * 0.035, 2.5, 32)} c={c} p={[0, R * 1.045 * Math.sin(ea + 0.03), 0]} r={[Math.PI / 2, 0, Math.PI / 2 - 1.25]} ink={W * 0.5} sheen />
-					</group>
-				) : null}
-				{strands([-0.7, -0.35, 0, 0.35, 0.7], 0.7, 2.0)}
-			</group>
-		);
-	}
+	if (st === 'buzz') return helmet(0.56, 1.045);
 	if (st === 'bob')
 		return (
 			<group>
 				{helmet(0.48, 1.07, 0.05)}
 				{/* bob sides down to the jaw */}
 				{[1, -1].map((sd) => (
-					<Part key={sd} g={G.sphere(R * 0.46, 18)} c={c} p={[sd * R * 0.9, -R * 0.2, -R * 0.12]} s={[0.42, 1.05, 0.95]} ink={W * 0.85} sheen />
+					<Part key={sd} g={G.sphere(R * 0.46, 18)} c={c} p={[sd * R * 0.9, -R * 0.2, -R * 0.12]} s={[0.42, 1.05, 0.95]} ink={W * 0.85} />
 				))}
-				<Part g={G.sphere(R * 1.0, seg)} c={c} p={[0, -R * 0.12, -R * 0.4]} s={[1.05, 0.95, 0.75]} ink={W} sheen />
-				{strands([-0.6, -0.2, 0.2, 0.6], 0.6, 2.4)}
+				<Part g={G.sphere(R * 1.0, seg)} c={c} p={[0, -R * 0.12, -R * 0.4]} s={[1.05, 0.95, 0.75]} ink={W} />
 			</group>
 		);
 	if (st === 'long')
 		return (
 			<group>
 				{helmet(0.46, 1.07, 0.12)}
-				{/* soft side-swept fringe */}
-				{[-0.5, 0.0, 0.5].map((az, i) => lock('f' + i, 0.53, az, 0.21, [1.75, 0.62, 0.36], -0.3))}
-				{strands([-0.95, -0.6, -0.25, 0.1, 0.45, 0.8], 0.6, 2.45)}
-				{/* ponytail: tied at the back of the crown with a scrunchie, two tapering sections and a curled tip */}
-				<Part g={G.sphere(R * 0.3, 22)} c={c} p={[0, R * 0.78, -R * 0.78]} ink={W * 0.85} sheen />
-				<Part g={G.torus(R * 0.21, R * 0.08, Math.PI * 2, 20)} c={tie} p={[0, R * 0.62, -R * 0.97]} r={[-1.2, 0, 0]} ink={W * 0.6} />
-				<Part g={G.capsule(R * 0.25, R * 0.5, 16)} c={c} p={[0, R * 0.22, -R * 1.07]} r={[0.2, 0, 0]} s={[1.25, 1, 0.6]} ink={W * 0.85} sheen />
-				<Part g={G.capsule(R * 0.21, R * 0.42, 16)} c={c2} p={[0, -R * 0.36, -R * 1.13]} r={[-0.06, 0, 0]} s={[1.15, 1, 0.6]} ink={W * 0.85} sheen />
-				<Part g={G.sphere(R * 0.17, 16)} c={c2} p={[0, -R * 0.7, -R * 1.06]} s={[1.05, 1, 0.75]} ink={W * 0.7} sheen />
-				{!low ? [-0.08, 0.08].map((x, i) => <Part key={'pl' + i} g={G.capsule(R * 0.012, R * 0.7, 6)} c={strandC} p={[x * R, -R * 0.05, -R * 1.25]} r={[0.08, 0, 0]} ink={false} shadow={false} />) : null}
+				{/* a ponytail from a bun at the back of the crown, hanging down the back */}
+				<Part g={G.sphere(R * 0.3, 18)} c={c} p={[0, R * 0.78, -R * 0.78]} ink={W * 0.85} />
+				<Part g={G.capsule(R * 0.26, R * 0.9, 12)} c={c2} p={[0, R * 0.05, -R * 1.04]} r={[0.12, 0, 0]} s={[1.25, 1, 0.55]} ink={W * 0.85} />
 			</group>
 		);
 	if (st === 'bun' || st === 'oldbun') {
 		const old = st === 'oldbun';
-		const bunP: V3 = old ? [0, R * 1.18, -R * 0.12] : [0, R * 1.05, -R * 0.42];
-		const bunR = R * (old ? 0.36 : 0.34);
 		return (
 			<group>
 				{helmet(old ? 0.56 : 0.46)}
-				<Part g={G.sphere(bunR, low ? 14 : 28)} c={c} p={bunP} ink={W * 0.9} sheen />
-				{/* wrap lines round the bun */}
-				{!low
-					? [0.35, -0.4].map((tilt, i) => <Part key={'bw' + i} g={G.torus(bunR * 0.97, R * 0.014, Math.PI * 1.3, 24)} c={strandC} p={bunP} r={[Math.PI / 2 + tilt, 0.3 * (i ? -1 : 1), 0.4]} ink={false} shadow={false} />)
-					: null}
-				{old ? (
-					<>
-						<Part g={G.torus(R * 0.26, R * 0.045, Math.PI * 2, 18)} c={c2} p={[0, R * 1.0, -R * 0.1]} r={[Math.PI / 2, 0, 0]} ink={false} />
-						{/* two hairpins through the bun */}
-						{!low ? [0.5, -0.4].map((a, i) => <Part key={'hp' + i} g={G.capsule(R * 0.018, R * 0.42, 6)} c="#45464f" p={[bunP[0], bunP[1] + R * 0.05, bunP[2] + R * 0.12]} r={[0.3, 0, Math.PI / 2 + a]} ink={false} shadow={false} />) : null}
-						{strands([-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.98], 0.64, 1.62)}
-					</>
-				) : (
-					<>
-						<Part g={G.torus(R * 0.24, R * 0.06, Math.PI * 2, 20)} c={tie} p={[0, R * 0.9, -R * 0.36]} r={[-1.95, 0, 0]} ink={W * 0.5} />
-						{strands([-0.75, -0.38, 0, 0.38, 0.75], 0.54, 1.7)}
-					</>
-				)}
+				<Part g={G.sphere(R * (old ? 0.36 : 0.34), 20)} c={old ? c : c} p={old ? [0, R * 1.18, -R * 0.12] : [0, R * 1.05, -R * 0.42]} ink={W * 0.9} />
+				{old ? <Part g={G.torus(R * 0.26, R * 0.045, Math.PI * 2, 18)} c={c2} p={[0, R * 1.0, -R * 0.1]} r={[Math.PI / 2, 0, 0]} ink={false} /> : null}
 			</group>
 		);
 	}
@@ -566,9 +550,9 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 			<group>
 				{helmet(0.48)}
 				{pts.map((q, i) => (
-					<Part key={i} g={G.sphere(R * 0.27, low ? 8 : 16)} c={i % 3 ? c : c2} p={q} ink={W * 0.7} sheen />
+					<Part key={i} g={G.sphere(R * 0.27, low ? 8 : 13)} c={i % 3 ? c : c2} p={q} ink={W * 0.7} />
 				))}
-				{st === 'puffs' ? [1, -1].map((sd) => <Part key={sd} g={G.sphere(R * 0.4, 16)} c={c} p={[sd * R * 0.98, R * 0.65, -R * 0.15]} ink={W} sheen />) : null}
+				{st === 'puffs' ? [1, -1].map((sd) => <Part key={sd} g={G.sphere(R * 0.4, 16)} c={c} p={[sd * R * 0.98, R * 0.65, -R * 0.15]} ink={W} />) : null}
 			</group>
 		);
 	}
@@ -583,6 +567,55 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 		);
 	}
 	return helmet(0.46);
+};
+// a bar from a to b (capsule along its local y)
+const barBetween = (a: V3, b: V3) => {
+	const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+	const len = d.length();
+	const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+	const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+	return {p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as V3, len, r: [e.x, e.y, e.z] as V3};
+};
+// glasses: two rims floating just in front of the eyeballs (never cutting through them), a bridge,
+// clear lenses with a shine, hinges and arms back to the tops of the ears. The rims only meet at the bridge.
+const Glasses: React.FC<{c: string; R: number; ex: number; ey: number; es: number; inset: number; earX: number; earY: number; big: boolean}> = ({c, R, ex, ey, es, inset, earX, earY, big}) => {
+	const low = useContext(LowCtx);
+	const er = R * 0.32 * es;
+	const gy = R * ey;
+	const tube = R * (big ? 0.036 : 0.03);
+	const rimR = Math.min(er * 1.08, R * ex - tube * 0.95);
+	const yaw = 0.14;
+	const inkW = R * 0.016;
+	const zOf = (gx: number) => surfZ(R, gx, gy) - er * inset + er * 0.9 * 0.86;
+	return (
+		<group>
+			{[1, -1].map((sd) => {
+				const gx = sd * R * ex;
+				const rz = zOf(gx);
+				const outer: V3 = [gx + sd * rimR * Math.cos(yaw), gy + R * 0.03, rz - rimR * Math.sin(yaw) - R * 0.01];
+				const ear: V3 = [sd * (earX + R * 0.08), earY + R * 0.17, -R * 0.06];
+				const arm = barBetween(outer, ear);
+				return (
+					<group key={sd}>
+						<group position={[gx, gy, rz]} rotation={[0, sd * yaw, 0]}>
+							<Part g={G.torus(rimR, tube, Math.PI * 2, low ? 20 : 40)} c={c} ink={inkW} shadow={false} />
+							{!low ? (
+								<>
+									<mesh geometry={G.circle(rimR - tube * 0.5, 32)} position={[0, 0, -R * 0.004]} material={mat('#e6f4ff', {flat: true, opacity: 0.16})} />
+									<mesh geometry={G.plane(rimR * 0.22, rimR * 0.95)} position={[-sd * rimR * 0.28, rimR * 0.18, R * 0.002]} rotation={[0, 0, sd * 0.6]} material={mat('#ffffff', {flat: true, opacity: 0.42})} />
+								</>
+							) : null}
+						</group>
+						{/* hinge + arm to the ear */}
+						<Part g={G.rbox(tube * 1.6, tube * 2.2, tube * 2.4, tube * 0.5, 2)} c={c} p={outer} ink={inkW * 0.8} shadow={false} />
+						<Part g={G.capsule(tube * 0.62, Math.max(0.001, arm.len - tube * 1.2), 8)} c={c} p={arm.p} r={arm.r} ink={inkW * 0.7} shadow={false} />
+					</group>
+				);
+			})}
+			{/* bridge over the nose */}
+			<Part g={G.torus(R * 0.07, tube * 0.75, Math.PI, 12)} c={c} p={[0, gy + rimR * 0.18, zOf(R * ex) + R * 0.012]} ink={inkW * 0.8} shadow={false} />
+		</group>
+	);
 };
 const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	const low = useContext(LowCtx);
@@ -600,7 +633,7 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 	// Part 3 face layout. Kids: big eyes high up at the fringe, almost touching, a small chin under the
 	// mouth. Ms. Stillwell: eyes in the middle of the face, glasses rings overlapping, a thin grin low down
 	const S = !!look.bigEyes;
-	const ex = S ? 0.325 : 0.36;
+	const ex = S ? 0.35 : 0.36;
 	const ey = S ? 0.1 : 0.27;
 	const noseY = R * (S ? -0.17 : -0.15);
 	const earY = R * (S ? 0.0 : -0.04);
@@ -617,13 +650,13 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 			))}
 			{/* big round nose */}
 			<Part g={G.sphere(R * 0.12, 18)} c={mix(skin, '#f08a7a', 0.06)} p={[0, noseY, surfZ(R, 0, noseY) - R * 0.03 + R * (look.glasses ? 0.04 : 0)]} s={[1, 0.95, 0.55]} ink={R * 0.012} shadow={false} />
-			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.38} />
-			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.38} />
+			<Eye side={1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} />
+			<Eye side={-1} R={R} skin={skin} open={open} sq={sq} pupil={pu} es={es} brow={brow} ex={ex} ey={ey} pupilK={S ? 0.27 : 0.34} inset={S ? 0.55 : 0.06} ring={!S} />
 			{/* thick brows above the eyeballs: inner ends lift when worried, drop when angry */}
 			{[1, -1].map((sd) => {
 				const bx = sd * R * ex;
-				const by = R * (ey + 0.4 + 0.05 * Math.max(0, brow) - 0.06 * sq);
-				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={S ? false : R * 0.015} flat={S} p={[bx, by, surfZ(R, bx, by) + R * 0.1]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
+				const by = R * (ey + (S ? 0.4 : 0.47) + 0.05 * Math.max(0, brow) - 0.06 * sq);
+				return <Part key={'b' + sd} g={G.capsule(R * 0.042, R * 0.24, 8)} c={bc} ink={S ? false : R * 0.015} flat={S} p={[bx, by, surfZ(R, bx, by) + R * (S ? 0.1 : 0.15)]} r={[-0.35, 0, Math.PI / 2 - sd * 0.32 * brow + sd * 0.25 * sq - sd * 0.08]} shadow={false} />;
 			})}
 			<Mouth R={R} p={p} skin={skin} my={S ? -0.49 : -0.44} />
 			{look.blush && !low
@@ -646,15 +679,7 @@ const Head: React.FC<{look: KidLook; p: KidPose}> = ({look, p}) => {
 						return <Part key={`${sd}${j}`} g={G.sphere(R * 0.024, 6)} c={shade(skin, 0.7)} ink={false} p={[fx, fy, surfZ(R, fx, fy) + R * 0.004]} shadow={false} />;
 					}))
 				: null}
-			{look.glasses ? (
-				<group>
-					{[1, -1].map((sd) => {
-						const gx = sd * R * ex;
-						const gy = R * ey;
-						return <Part key={sd} g={G.torus(R * (S ? 0.37 : 0.38 * es), R * (S ? 0.055 : 0.034), Math.PI * 2, 32)} c={look.glasses!} p={[gx, gy, surfZ(R, gx, gy) + R * 0.05]} ink={look.bigEyes ? false : R * 0.03} shadow={false} />;
-					})}
-				</group>
-			) : null}
+			{look.glasses ? <Glasses c={look.glasses} R={R} ex={ex} ey={ey} es={es} inset={S ? 0.55 : 0.06} earX={earX} earY={earY} big={S} /> : null}
 			{tears > 0.01 && !low
 				? [1, -1].map((sd) => {
 						const tt = ((p.tearT ?? 0) * 0.6 + (sd > 0 ? 0 : 0.45)) % 1;

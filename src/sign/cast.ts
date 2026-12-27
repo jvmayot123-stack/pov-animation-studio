@@ -6,7 +6,7 @@ export const LEO: KidLook = {skin: '#f6cfa8', hair: '#17171c', hairStyle: 'short
 export const MIA: KidLook = {skin: '#f2b98e', hair: '#a14a22', hairStyle: 'long', tie: '#f08ab8', brows: '#8a3a1a', top: '#17a3ad', stripe: '#f2f2ee', collar: '#f6efe0', pants: '#24345e', shoes: '#f2f2f0', soles: '#d9d9d6', backpack: '#f08ab8'};
 export const AVA: KidLook = {skin: '#7e4b2c', hair: '#141418', hairStyle: 'bun', tie: '#f2c94c', top: '#f2733f', turtle: true, pants: '#3a5fa8', shoes: '#f2f2f0', backpack: '#7b4bb0', glasses: '#241a22'};
 export const OWEN: KidLook = {skin: '#a8714a', hair: '#141418', hairStyle: 'buzz', top: '#3a5fbf', stripe: '#f4f2ea', collar: '#f6efe0', pants: '#8b8f98', shoes: '#1f2740', soles: '#e8e8e4', backpack: '#d23a2e'};
-export const STILLWELL: KidLook = {skin: '#d9d3ca', hair: '#b9b7b4', brows: '#d6d1c9', hairStyle: 'oldbun', top: '#e9d82f', collar: '#f2f2ee', pants: '#1f2236', shoes: '#18181c', gloves: '#f4f4f1', glasses: '#e3cb84', bigEyes: 1.0, adult: true, old: true, vest: true, badges: true, whistle: true};
+export const STILLWELL: KidLook = {skin: '#d9d3ca', hair: '#b9b7b4', brows: '#d6d1c9', hairStyle: 'oldbun', top: '#e9d82f', collar: '#f2f2ee', pants: '#1f2236', shoes: '#18181c', gloves: '#f4f4f1', glasses: '#e3cb84', bigEyes: 0.93, adult: true, old: true, vest: true, badges: true, whistle: true};
 
 // the rest of the school: deterministic variety (no saturated reds: red stays red when the world goes grey)
 const SKINS = ['#f2c9a6', '#e8b48e', '#c98d62', '#a8714a', '#7a4a2e', '#f6d8bf', '#d9a27a', '#8d5a3a'];

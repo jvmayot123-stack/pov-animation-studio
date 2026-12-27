@@ -46,7 +46,7 @@ export const LookDev: React.FC = () => {
 	];
 	const base: KidPose = {armSwing: false, blink: 0, mouth: 'line'};
 	const sw: V3 = POS.STILL;
-	let swPose: KidPose = {mouth: 'grin', grin: 1, rotY: 0};
+	let swPose: KidPose = {mouth: 'smile', grin: 1, rotY: 0};
 	const ik = armIK(STILLWELL, sw, swPose, -1, [sw[0] - 0.4, 1.2, sw[2] + 0.12]);
 	swPose = {...swPose, armR: ik.arm, elbowR: ik.elbow, openR: 0};
 	return (
