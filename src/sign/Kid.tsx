@@ -1,6 +1,7 @@
 import React, {createContext, useContext} from 'react';
 import * as THREE from 'three';
 import {G, ink, mat} from './toon';
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {V3, clamp01, lerp, rotX, rotY, wrapPi} from './kit';
 
 // ===========================================================================
@@ -29,6 +30,7 @@ export type KidLook = {
 	whistle?: boolean;
 	wrinkles?: boolean;
 	bigEyes?: number; // eyeball scale (Stillwell's eyes fill her glasses)
+	tie?: string; // hair tie / scrunchie colour
 	cap?: string;
 	brows?: string;
 	freckles?: boolean;
@@ -217,15 +219,15 @@ export const armIK = (look: KidLook, pos: V3, p: KidPose, side: 1 | -1, target: 
 
 // ------------------------- parts -------------------------
 // every visible part = toon mesh + black ink hull. Characters get heavy ink like the long form.
-type PartProps = {g: THREE.BufferGeometry; c: string; ink?: number | false; p?: V3; r?: V3; s?: V3 | number; shadow?: boolean; order?: THREE.EulerOrder; flat?: boolean; maxPx?: number};
-export const Part: React.FC<PartProps> = ({g, c, ink: w = 0.011, p, r, s, shadow = true, order, flat, maxPx}) => {
+type PartProps = {g: THREE.BufferGeometry; c: string; ink?: number | false; p?: V3; r?: V3; s?: V3 | number; shadow?: boolean; order?: THREE.EulerOrder; flat?: boolean; maxPx?: number; sheen?: boolean};
+export const Part: React.FC<PartProps> = ({g, c, ink: w = 0.011, p, r, s, shadow = true, order, flat, maxPx, sheen}) => {
 	const hero = useContext(HeroCtx);
 	const low = useContext(LowCtx);
 	const nocast = useContext(NoCastCtx);
 	const sc: V3 | undefined = s === undefined ? undefined : typeof s === 'number' ? [s, s, s] : s;
 	return (
 		<group position={p} rotation={r ? new THREE.Euler(r[0], r[1], r[2], order ?? 'XYZ') : undefined} scale={sc}>
-			<mesh geometry={g} material={mat(c, {hero, flat})} castShadow={shadow && !low && !nocast} receiveShadow={!low} />
+			<mesh geometry={g} material={mat(c, {hero, flat, sheen})} castShadow={shadow && !low && !nocast} receiveShadow={!low} />
 			{w ? <mesh geometry={g} material={ink(w * 1.9, low ? 2.2 : 3.6, low ? 6 : maxPx ?? 14, '#0c0c10')} /> : null}
 		</group>
 	);
@@ -428,52 +430,126 @@ const hairCap = (r: number, seg: number, ef: number, es: number, eb: number) =>
 // smooth helmet hair with a clean fringe line (Part 3 look) + per-style extras
 const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 	const low = useContext(LowCtx);
-	const seg = low ? 16 : 32;
+	const seg = low ? 16 : 40;
 	const c = look.hair;
 	const c2 = shade(c, 0.88);
 	const st = look.hairStyle;
 	const W = R * 0.06;
-	// tilted hemisphere: fringe at the front (elevation a), nape at the back (-a), ear level at the sides
-	const helmet = (a: number, r = 1.07, side?: number) => <Part g={hairCap(R * r, seg, a, side ?? a * 0.62 + 0.06, -0.5)} c={c} p={[0, R * 0.02, -R * 0.02]} s={[1.02, 1.04, 0.99]} ink={W} />;
+	const HR = R * 1.07;
+	// strand lines: darker on light hair, a cool lighter grey on black hair so they still read
+	const darkHair = new THREE.Color(c).getHSL({h: 0, s: 0, l: 0}).l < 0.2;
+	const strandC = darkHair ? mix(c, '#7a8299', 0.3) : shade(c, 0.74);
+	const tie = look.tie ?? '#f2c94c';
+	// a point on the hair shell: elevation el (0 = ear level, pi/2 = crown), azimuth az (0 = front, + = her left)
+	const on = (el: number, az: number, d = 1): V3 => [Math.sin(az) * Math.cos(el) * HR * d * 1.02, Math.sin(el) * HR * d * 1.04 + R * 0.02, Math.cos(az) * Math.cos(el) * HR * d * 0.99 - R * 0.02];
+	// tilted hemisphere: fringe at the front (elevation a), nape at the back, ear level at the sides
+	const helmet = (a: number, r = 1.07, side?: number) => <Part g={hairCap(R * r, seg, a, side ?? a * 0.62 + 0.06, -0.5)} c={c} p={[0, R * 0.02, -R * 0.02]} s={[1.02, 1.04, 0.99]} ink={W} sheen />;
+	// a round clump of hair that bulges a little out of the shell (gives the lumpy cartoon outline)
+	const clump = (key: string, el: number, az: number, rr: number, out = 0.06) => <Part key={key} g={G.sphere(R * rr, low ? 10 : 24)} c={c} p={on(el, az, (HR - R * rr + R * out) / HR)} ink={W * 0.8} sheen />;
+	// a flat lock lying on the shell (fringe pieces, sideburns)
+	const lock = (key: string, el: number, az: number, rr: number, sc: V3, roll = 0) => <Part key={key} g={G.sphere(R * rr, low ? 8 : 18)} c={c} p={on(el, az, 0.985)} s={sc} r={[-el, az, roll]} order="YXZ" ink={W * 0.65} sheen />;
+	// combed strand lines: meridian arcs from e0 (front) over the crown to e1
+	const strands = (azs: number[], e0: number, e1: number, col = strandC) =>
+		low ? null : (
+			<group position={[0, R * 0.02, -R * 0.02]} scale={[1.02, 1.04, 0.99]}>
+				{azs.map((az, i) => (
+					<Part key={'st' + i} g={G.torus(HR * 1.004, R * 0.014, e1 - e0, 28)} c={col} ink={false} shadow={false} r={[0, -Math.PI / 2 + az, e0]} />
+				))}
+			</group>
+		);
 	if (st === 'spiky' || st === 'short')
 		return (
 			<group>
 				{helmet(0.46)}
-				{/* a little top knot at the crown */}
-				<Part g={G.sphere(R * 0.2, 16)} c={c} p={[0, R * 1.02, -R * 0.42]} ink={W * 0.8} />
-				{st === 'spiky'
-					? [-0.35, 0, 0.35].map((x, i) => <Part key={i} g={G.sphere(R * 0.2, 12)} c={c2} p={[x * R, R * 0.66, R * 0.74]} s={[1.3, 0.55, 0.6]} r={[0.5, 0, 0]} ink={W * 0.6} />)
-					: null}
+				{/* bushy top like the old Leo: big soft clumps over the crown and sides */}
+				{(
+					[
+						[1.12, 0, 0.36],
+						[0.98, 0.8, 0.33],
+						[0.98, -0.8, 0.33],
+						[0.7, 1.5, 0.3],
+						[0.7, -1.5, 0.3],
+						[0.85, 2.35, 0.32],
+						[0.85, -2.35, 0.32],
+						[1.05, 3.14, 0.34],
+						[0.35, 2.1, 0.28],
+						[0.35, -2.1, 0.28],
+					] as [number, number, number][]
+				).map(([el, az, rr], i) => clump('c' + i, el, az, rr))}
+				{/* fringe: rounded locks along the hairline, sweeping a little to one side */}
+				{[-0.66, -0.33, 0, 0.33, 0.66].map((az, i) => lock('f' + i, 0.5, az, 0.17, [1.35, 0.78, 0.42], -0.25))}
+				{strands([-0.55, -0.2, 0.15, 0.5], 0.66, 2.2)}
+				{st === 'spiky' ? [-0.35, 0, 0.35].map((x, i) => <Part key={i} g={G.sphere(R * 0.2, 12)} c={c2} p={[x * R, R * 0.66, R * 0.74]} s={[1.3, 0.55, 0.6]} r={[0.5, 0, 0]} ink={W * 0.6} sheen />) : null}
 			</group>
 		);
-	if (st === 'buzz') return helmet(0.56, 1.045);
+	if (st === 'buzz') {
+		const ea = 0.56;
+		return (
+			<group>
+				{helmet(ea, 1.045)}
+				{/* crisp, slightly raised hairline edge across the forehead (a clean line-up) */}
+				{!low ? (
+					<group position={[0, R * 0.02, -R * 0.02]} scale={[1.02, 1.04, 0.99]}>
+						<Part g={G.torus(R * 1.045 * Math.cos(ea + 0.03), R * 0.035, 2.5, 32)} c={c} p={[0, R * 1.045 * Math.sin(ea + 0.03), 0]} r={[Math.PI / 2, 0, Math.PI / 2 - 1.25]} ink={W * 0.5} sheen />
+					</group>
+				) : null}
+				{strands([-0.7, -0.35, 0, 0.35, 0.7], 0.7, 2.0)}
+			</group>
+		);
+	}
 	if (st === 'bob')
 		return (
 			<group>
 				{helmet(0.48, 1.07, 0.05)}
 				{/* bob sides down to the jaw */}
 				{[1, -1].map((sd) => (
-					<Part key={sd} g={G.sphere(R * 0.46, 18)} c={c} p={[sd * R * 0.9, -R * 0.2, -R * 0.12]} s={[0.42, 1.05, 0.95]} ink={W * 0.85} />
+					<Part key={sd} g={G.sphere(R * 0.46, 18)} c={c} p={[sd * R * 0.9, -R * 0.2, -R * 0.12]} s={[0.42, 1.05, 0.95]} ink={W * 0.85} sheen />
 				))}
-				<Part g={G.sphere(R * 1.0, seg)} c={c} p={[0, -R * 0.12, -R * 0.4]} s={[1.05, 0.95, 0.75]} ink={W} />
+				<Part g={G.sphere(R * 1.0, seg)} c={c} p={[0, -R * 0.12, -R * 0.4]} s={[1.05, 0.95, 0.75]} ink={W} sheen />
+				{strands([-0.6, -0.2, 0.2, 0.6], 0.6, 2.4)}
 			</group>
 		);
 	if (st === 'long')
 		return (
 			<group>
 				{helmet(0.46, 1.07, 0.12)}
-				{/* a ponytail from a bun at the back of the crown, hanging down the back */}
-				<Part g={G.sphere(R * 0.3, 18)} c={c} p={[0, R * 0.78, -R * 0.78]} ink={W * 0.85} />
-				<Part g={G.capsule(R * 0.26, R * 0.9, 12)} c={c2} p={[0, R * 0.05, -R * 1.04]} r={[0.12, 0, 0]} s={[1.25, 1, 0.55]} ink={W * 0.85} />
+				{/* soft side-swept fringe */}
+				{[-0.5, 0.0, 0.5].map((az, i) => lock('f' + i, 0.53, az, 0.21, [1.75, 0.62, 0.36], -0.3))}
+				{strands([-0.95, -0.6, -0.25, 0.1, 0.45, 0.8], 0.6, 2.45)}
+				{/* ponytail: tied at the back of the crown with a scrunchie, two tapering sections and a curled tip */}
+				<Part g={G.sphere(R * 0.3, 22)} c={c} p={[0, R * 0.78, -R * 0.78]} ink={W * 0.85} sheen />
+				<Part g={G.torus(R * 0.21, R * 0.08, Math.PI * 2, 20)} c={tie} p={[0, R * 0.62, -R * 0.97]} r={[-1.2, 0, 0]} ink={W * 0.6} />
+				<Part g={G.capsule(R * 0.25, R * 0.5, 16)} c={c} p={[0, R * 0.22, -R * 1.07]} r={[0.2, 0, 0]} s={[1.25, 1, 0.6]} ink={W * 0.85} sheen />
+				<Part g={G.capsule(R * 0.21, R * 0.42, 16)} c={c2} p={[0, -R * 0.36, -R * 1.13]} r={[-0.06, 0, 0]} s={[1.15, 1, 0.6]} ink={W * 0.85} sheen />
+				<Part g={G.sphere(R * 0.17, 16)} c={c2} p={[0, -R * 0.7, -R * 1.06]} s={[1.05, 1, 0.75]} ink={W * 0.7} sheen />
+				{!low ? [-0.08, 0.08].map((x, i) => <Part key={'pl' + i} g={G.capsule(R * 0.012, R * 0.7, 6)} c={strandC} p={[x * R, -R * 0.05, -R * 1.25]} r={[0.08, 0, 0]} ink={false} shadow={false} />) : null}
 			</group>
 		);
 	if (st === 'bun' || st === 'oldbun') {
 		const old = st === 'oldbun';
+		const bunP: V3 = old ? [0, R * 1.18, -R * 0.12] : [0, R * 1.05, -R * 0.42];
+		const bunR = R * (old ? 0.36 : 0.34);
 		return (
 			<group>
 				{helmet(old ? 0.56 : 0.46)}
-				<Part g={G.sphere(R * (old ? 0.36 : 0.34), 20)} c={old ? c : c} p={old ? [0, R * 1.18, -R * 0.12] : [0, R * 1.05, -R * 0.42]} ink={W * 0.9} />
-				{old ? <Part g={G.torus(R * 0.26, R * 0.045, Math.PI * 2, 18)} c={c2} p={[0, R * 1.0, -R * 0.1]} r={[Math.PI / 2, 0, 0]} ink={false} /> : null}
+				<Part g={G.sphere(bunR, low ? 14 : 28)} c={c} p={bunP} ink={W * 0.9} sheen />
+				{/* wrap lines round the bun */}
+				{!low
+					? [0.35, -0.4].map((tilt, i) => <Part key={'bw' + i} g={G.torus(bunR * 0.97, R * 0.014, Math.PI * 1.3, 24)} c={strandC} p={bunP} r={[Math.PI / 2 + tilt, 0.3 * (i ? -1 : 1), 0.4]} ink={false} shadow={false} />)
+					: null}
+				{old ? (
+					<>
+						<Part g={G.torus(R * 0.26, R * 0.045, Math.PI * 2, 18)} c={c2} p={[0, R * 1.0, -R * 0.1]} r={[Math.PI / 2, 0, 0]} ink={false} />
+						{/* two hairpins through the bun */}
+						{!low ? [0.5, -0.4].map((a, i) => <Part key={'hp' + i} g={G.capsule(R * 0.018, R * 0.42, 6)} c="#45464f" p={[bunP[0], bunP[1] + R * 0.05, bunP[2] + R * 0.12]} r={[0.3, 0, Math.PI / 2 + a]} ink={false} shadow={false} />) : null}
+						{strands([-0.95, -0.62, -0.3, 0.02, 0.34, 0.66, 0.98], 0.64, 1.62)}
+					</>
+				) : (
+					<>
+						<Part g={G.torus(R * 0.24, R * 0.06, Math.PI * 2, 20)} c={tie} p={[0, R * 0.9, -R * 0.36]} r={[-1.95, 0, 0]} ink={W * 0.5} />
+						{strands([-0.75, -0.38, 0, 0.38, 0.75], 0.54, 1.7)}
+					</>
+				)}
 			</group>
 		);
 	}
@@ -489,9 +565,9 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 			<group>
 				{helmet(0.48)}
 				{pts.map((q, i) => (
-					<Part key={i} g={G.sphere(R * 0.27, low ? 8 : 13)} c={i % 3 ? c : c2} p={q} ink={W * 0.7} />
+					<Part key={i} g={G.sphere(R * 0.27, low ? 8 : 16)} c={i % 3 ? c : c2} p={q} ink={W * 0.7} sheen />
 				))}
-				{st === 'puffs' ? [1, -1].map((sd) => <Part key={sd} g={G.sphere(R * 0.4, 16)} c={c} p={[sd * R * 0.98, R * 0.65, -R * 0.15]} ink={W} />) : null}
+				{st === 'puffs' ? [1, -1].map((sd) => <Part key={sd} g={G.sphere(R * 0.4, 16)} c={c} p={[sd * R * 0.98, R * 0.65, -R * 0.15]} ink={W} sheen />) : null}
 			</group>
 		);
 	}
@@ -613,18 +689,86 @@ const Arm: React.FC<{look: KidLook; p: KidPose; side: 1 | -1}> = ({look, p, side
 	return (
 		<group position={[side * D.sw, D.shY, 0]} rotation={new THREE.Euler(-arm[0], 0, side * arm[1], 'ZYX')}>
 			<group rotation={[0, tw, 0]}>
-				<Part g={G.sphere(r * 1.3, low ? 10 : 18)} c={c} p={[0, -r * 0.4, 0]} ink={W} />
-				<Part g={G.capsule(r, D.upper - r * 0.6, low ? 8 : 18)} c={c} p={[0, -D.upper / 2, 0]} ink={W} />
+				<Part g={G.sphere(r * 1.3, low ? 10 : 28)} c={c} p={[0, -r * 0.4, 0]} ink={W} />
+				<Part g={G.capsule(r, D.upper - r * 0.6, low ? 8 : 28)} c={c} p={[0, -D.upper / 2, 0]} ink={W} />
+				{/* fabric creases at the inside of the elbow */}
+				{!low ? [0, 1].map((i) => <Part key={'cr' + i} g={G.torus(r * 0.55, r * 0.05, 1.1, 10)} c={shade(c, 0.74)} ink={false} shadow={false} p={[0, -D.upper + r * (0.25 + i * 0.32), r * 0.97]} r={[0, 0, -Math.PI / 2 - 0.55]} />) : null}
 				<group position={[0, -D.upper, 0]} rotation={[-e, 0, 0]}>
-					<Part g={G.sphere(r * 1.07, low ? 8 : 16)} c={c} ink={W * 0.6} />
-					<Part g={G.capsule(r * 0.95, D.fore - r * 0.9, low ? 8 : 18)} c={c} p={[0, -D.fore / 2 + r * 0.05, 0]} ink={W} />
-					{/* cuff */}
-					<Part g={G.cyl(r * 1.0, r * 0.98, r * 0.55, low ? 8 : 16)} c={look.vest ? '#f2f2ee' : shade(c, 0.86)} p={[0, -D.fore + r * 0.3, 0]} ink={W * 0.8} />
+					<Part g={G.sphere(r * 1.07, low ? 8 : 24)} c={c} ink={W * 0.6} />
+					<Part g={G.capsule(r * 0.95, D.fore - r * 0.9, low ? 8 : 28)} c={c} p={[0, -D.fore / 2 + r * 0.05, 0]} ink={W} />
+					{/* knitted rib cuff */}
+					<Part g={G.cyl(r * 1.0, r * 0.98, r * 0.55, low ? 8 : 28)} c={look.vest ? '#f2f2ee' : shade(c, 0.86)} p={[0, -D.fore + r * 0.3, 0]} ink={W * 0.8} />
+					{!low ? <Part g={cuffRib(r * 1.0, r * 0.46, 16)} c={shade(look.vest ? '#f2f2ee' : c, look.vest ? 0.86 : 0.74)} p={[0, -D.fore + r * 0.3, 0]} ink={false} shadow={false} /> : null}
 					<group position={[0, -D.fore + r * 0.05, 0]}>
 						<Hand look={look} side={side} open={open} />
 					</group>
 				</group>
 			</group>
+		</group>
+	);
+};
+// knitted ribbing: thin raised bars round a cuff (one merged mesh)
+const cuffRib = (r: number, h: number, n: number) =>
+	G.shape(`crib${r.toFixed(4)}|${h.toFixed(4)}|${n}`, () => {
+		const parts: THREE.BufferGeometry[] = [];
+		for (let i = 0; i < n; i++) {
+			const a = (i / n) * Math.PI * 2;
+			const b = new THREE.BoxGeometry(r * 0.09, h, 0.003);
+			b.translate(0, 0, r + 0.0008);
+			b.rotateY(a);
+			parts.push(b);
+		}
+		return mergeGeometries(parts)!;
+	});
+// ribbing across the front and sides of a rounded band (skips the rounded corners)
+const bandRib = (w: number, h: number, t: number, rad: number, gap: number) =>
+	G.shape(`brib${w.toFixed(4)}|${h.toFixed(4)}|${t.toFixed(4)}|${rad.toFixed(4)}|${gap.toFixed(4)}`, () => {
+		const parts: THREE.BufferGeometry[] = [];
+		const bw = gap * 0.36;
+		const nx = Math.floor((w - 2 * rad) / gap);
+		for (let i = 0; i <= nx; i++) {
+			const x = -((nx * gap) / 2) + i * gap;
+			const b = new THREE.BoxGeometry(bw, h, 0.003);
+			b.translate(x, 0, t / 2 + 0.0008);
+			parts.push(b);
+		}
+		const nz = Math.floor((t - 2 * rad) / gap);
+		for (const sd of [1, -1])
+			for (let i = 0; i <= nz; i++) {
+				const z = -((nz * gap) / 2) + i * gap;
+				const b = new THREE.BoxGeometry(0.003, h, bw);
+				b.translate(sd * (w / 2 + 0.0008), 0, z);
+				parts.push(b);
+			}
+		return mergeGeometries(parts)!;
+	});
+// HD sneaker: rounded upper, rubber toe cap, midsole line, laces, tongue and heel tab
+const Sneaker: React.FC<{look: KidLook; r: number; f: number; W: number}> = ({look, r, f, W}) => {
+	const low = useContext(LowCtx);
+	const sole = look.soles ?? look.shoes;
+	const lightShoe = new THREE.Color(look.shoes).getHSL({h: 0, s: 0, l: 0}).l > 0.6;
+	const lace = lightShoe ? '#aeb6c0' : '#f4f4f0';
+	return (
+		<group>
+			<Part g={G.sphere(1, low ? 14 : 32)} c={look.shoes} p={[0, -f * 0.42, f * 0.48]} s={[r * 1.04, f * 0.58, f * 1.12]} ink={W} />
+			<Part g={G.rbox(r * 2.0, f * 0.24, f * 2.1, f * 0.1, low ? 2 : 4)} c={sole} p={[0, -f * 0.88, f * 0.48]} ink={W * 0.8} />
+			{!low ? (
+				<>
+					{/* midsole line */}
+					<Part g={G.rbox(r * 2.03, f * 0.045, f * 2.13, f * 0.02, 2)} c={shade(sole, 0.7)} p={[0, -f * 0.77, f * 0.48]} ink={false} shadow={false} />
+					{/* rubber toe cap */}
+					<Part g={G.sphere(1, 24)} c={sole} p={[0, -f * 0.6, f * 1.2]} s={[r * 0.9, f * 0.3, f * 0.42]} ink={W * 0.5} shadow={false} />
+					{/* laces across the top of the foot */}
+					{[0.12, 0.32, 0.5].map((t, i) => {
+						const y = -f * 0.42 + f * 0.58 * Math.sqrt(1 - t * t) + 0.0012;
+						const sl = Math.atan2((0.58 / 1.12) * t, Math.sqrt(1 - t * t));
+						return <Part key={'l' + i} g={G.rbox(r * 0.95, 0.0035, f * 0.09, 0.0015, 1)} c={lace} p={[0, y, f * (0.48 + 1.12 * t)]} r={[sl, 0, 0]} ink={false} shadow={false} />;
+					})}
+					{/* tongue + heel tab */}
+					<Part g={G.rbox(r * 0.8, f * 0.3, f * 0.12, f * 0.05, 2)} c={shade(look.shoes, 0.92)} p={[0, f * 0.18, f * 0.36]} r={[-0.35, 0, 0]} ink={W * 0.5} />
+					<Part g={G.rbox(r * 0.55, f * 0.36, f * 0.1, f * 0.045, 2)} c={sole} p={[0, -f * 0.12, -f * 0.6]} r={[0.2, 0, 0]} ink={W * 0.5} shadow={false} />
+				</>
+			) : null}
 		</group>
 	);
 };
@@ -635,15 +779,16 @@ const Leg: React.FC<{look: KidLook; leg: Rig['legs'][number]; side: 1 | -1}> = (
 	const W = 0.012;
 	return (
 		<group position={[side * D.legX, 0, 0]} rotation={[leg.th, 0, side * leg.spread]}>
-			<Part g={G.capsule(r, D.thigh - r * 0.4, low ? 8 : 20)} c={look.pants} p={[0, -D.thigh / 2, 0]} ink={W} />
+			<Part g={G.capsule(r, D.thigh - r * 0.4, low ? 8 : 28)} c={look.pants} p={[0, -D.thigh / 2, 0]} ink={W} />
+			{/* outer side seam */}
+			{!low ? <Part g={G.box(0.0026, D.thigh * 0.82, 0.004)} c={shade(look.pants, 0.72)} p={[side * (r + 0.0006), -D.thigh * 0.5, 0]} ink={false} shadow={false} /> : null}
 			<group position={[0, -D.thigh, 0]} rotation={[leg.kn, 0, 0]}>
-				<Part g={G.sphere(r * 0.98, low ? 8 : 12)} c={look.pants} ink={false} />
-				<Part g={G.capsule(r * 0.92, D.shin - r * 1.84, low ? 8 : 20)} c={look.pants} p={[0, -D.shin / 2, 0]} ink={W} />
-				<Part g={G.cyl(r * 0.98, r * 1.02, r * 0.5, 14)} c={shade(look.pants, 0.84)} p={[0, -D.shin + r * 0.45, 0]} ink={W * 0.7} />
+				<Part g={G.sphere(r * 0.98, low ? 8 : 20)} c={look.pants} ink={false} />
+				<Part g={G.capsule(r * 0.92, D.shin - r * 1.84, low ? 8 : 28)} c={look.pants} p={[0, -D.shin / 2, 0]} ink={W} />
+				{!low ? <Part g={G.box(0.0026, D.shin * 0.7, 0.004)} c={shade(look.pants, 0.72)} p={[side * (r * 0.92 + 0.0006), -D.shin * 0.45, 0]} ink={false} shadow={false} /> : null}
+				<Part g={G.cyl(r * 0.98, r * 1.02, r * 0.5, low ? 14 : 28)} c={shade(look.pants, 0.84)} p={[0, -D.shin + r * 0.45, 0]} ink={W * 0.7} />
 				<group position={[0, -D.shin, 0]} rotation={[leg.ft, 0, 0]}>
-					{/* round sneaker + white sole */}
-					<Part g={G.sphere(1, 20)} c={look.shoes} p={[0, -D.foot * 0.42, D.foot * 0.48]} s={[r * 1.04, D.foot * 0.58, D.foot * 1.12]} ink={W} />
-					<Part g={G.rbox(r * 2.0, D.foot * 0.24, D.foot * 2.1, D.foot * 0.1, 2)} c={look.soles ?? look.shoes} p={[0, -D.foot * 0.88, D.foot * 0.48]} ink={W * 0.8} />
+					<Sneaker look={look} r={r} f={D.foot} W={W} />
 				</group>
 			</group>
 		</group>
@@ -671,15 +816,31 @@ const Torso: React.FC<{look: KidLook}> = ({look}) => {
 	return (
 		<group>
 			{/* puffy sweater / jacket: rounded body + huge round shoulder pads */}
-			<Part g={torsoGeo(W, H * 0.96, T, low ? 2 : 5)} c={top} p={[0, H * 0.5, 0]} ink={I} />
+			<Part g={torsoGeo(W, H * 0.96, T, low ? 2 : 8)} c={top} p={[0, H * 0.5, 0]} ink={I} />
 			{[1, -1].map((sd) => (
-				<Part key={sd} g={G.sphere(D.shoulderR, low ? 12 : 22)} c={top} p={[sd * (W / 2 + D.shoulderR * 0.4), D.shY + D.shoulderR * 0.05, 0]} s={[1, 0.98, 1.05]} ink={I} />
+				<Part key={sd} g={G.sphere(D.shoulderR, low ? 12 : 32)} c={top} p={[sd * (W / 2 + D.shoulderR * 0.4), D.shY + D.shoulderR * 0.05, 0]} s={[1, 0.98, 1.05]} ink={I} />
 			))}
-			{/* hem band */}
-			<Part g={G.rbox(W * 0.99, H * 0.13, T * 1.05, H * 0.06, 4)} c={shade(top, 0.88)} p={[0, H * 0.07, 0]} ink={I * 0.9} />
+			{/* knitted hem band */}
+			<Part g={G.rbox(W * 0.99, H * 0.13, T * 1.05, H * 0.06, low ? 4 : 6)} c={shade(top, 0.88)} p={[0, H * 0.07, 0]} ink={I * 0.9} />
+			{!low ? <Part g={bandRib(W * 0.99, H * 0.105, T * 1.05, H * 0.06, 0.016)} c={shade(top, 0.76)} p={[0, H * 0.07, 0]} ink={false} shadow={false} /> : null}
+			{/* soft folds where the sweater bunches above the hem (plain sweaters) */}
+			{!low && !look.stripe && !look.vest
+				? [1, -1].map((sd) =>
+						[0, 1].map((i) => <Part key={`fo${sd}${i}`} g={G.torus(0.035 + i * 0.012, 0.0022, 0.85, 12)} c={shade(top, 0.76)} ink={false} shadow={false} p={[sd * (0.038 + i * 0.016), H * (0.2 + i * 0.07) + 0.035 + i * 0.012, T / 2 + 0.0009]} r={[0, 0, -Math.PI / 2 - 0.425 + sd * 0.35]} />),
+					)
+				: null}
 			{/* collar: white t-shirt ring or a rolled turtleneck */}
 			<Part g={G.torus(D.neckR * 1.75, D.neckR * (look.turtle ? 0.95 : 0.65), Math.PI * 2, low ? 10 : 20)} c={look.turtle ? shade(top, 0.95) : look.collar ?? '#f4f2ec'} p={[0, H * 0.97, 0]} r={[Math.PI / 2, 0, 0]} ink={I * 0.7} />
 			{look.stripe ? <Part g={G.box(W * 0.16, H * 0.84, 0.014)} c={look.stripe} p={[0, H * 0.5, T / 2 + 0.003]} ink={false} shadow={false} /> : null}
+			{look.stripe && !low ? (
+				<>
+					{/* zip-up jacket: zipper teeth, a metal pull and two slanted pocket welts */}
+					<Part g={G.box(0.0035, H * 0.8, 0.003)} c={shade(look.stripe, 0.55)} p={[0, H * 0.5, T / 2 + 0.0112]} ink={false} shadow={false} />
+					<Part g={G.rbox(0.012, 0.028, 0.005, 0.003, 2)} c="#9ea4ae" p={[0, H * 0.85, T / 2 + 0.0135]} ink={false} shadow={false} />
+					<Part g={G.torus(0.0055, 0.0016, Math.PI * 2, 10)} c="#7c828c" p={[0, H * 0.85 + 0.017, T / 2 + 0.0125]} ink={false} shadow={false} />
+					{[1, -1].map((sd) => <Part key={'pk' + sd} g={G.rbox(W * 0.17, 0.006, 0.004, 0.002, 1)} c={shade(top, 0.7)} p={[sd * 0.058, H * 0.3, T / 2 + 0.0012]} r={[0, 0, sd * 0.55]} ink={false} shadow={false} />)}
+				</>
+			) : null}
 			{look.buttons
 				? [0.3, 0.48, 0.66, 0.84].map((y, i) => <Part key={'bt' + i} g={G.sphere(0.014, 8)} c={look.buttons!} p={[W * 0.08, H * y, T / 2 + 0.01]} s={[1, 1, 0.5]} ink={0.004} shadow={false} />)
 				: null}
@@ -713,6 +874,25 @@ const Torso: React.FC<{look: KidLook}> = ({look}) => {
 	);
 };
 
+// fly seam, front pocket openings and back pockets on the hip block
+const PantsDetail: React.FC<{look: KidLook; w: number; h: number; t: number}> = ({look, w, h, t}) => {
+	const low = useContext(LowCtx);
+	if (low) return null;
+	const dk = shade(look.pants, 0.68);
+	return (
+		<group>
+			<Part g={G.box(0.0028, h * 0.55, 0.003)} c={dk} p={[0.012, h * 0.12, t / 2 + 0.0008]} ink={false} shadow={false} />
+			<Part g={G.torus(0.012, 0.0014, Math.PI / 2, 8)} c={dk} p={[0, h * 0.12 - h * 0.275 + 0.012, t / 2 + 0.0008]} r={[0, 0, -Math.PI / 2]} ink={false} shadow={false} />
+			{[1, -1].map((sd) => (
+				<Part key={'fp' + sd} g={G.torus(h * 0.42, 0.0016, Math.PI / 2, 10)} c={dk} p={[sd * (w / 2 - h * 0.04), h * 0.5, t / 2 + 0.0008]} r={[0, 0, sd > 0 ? Math.PI : -Math.PI / 2]} ink={false} shadow={false} />
+			))}
+			{[1, -1].map((sd) => (
+				<Part key={'bp' + sd} g={G.rbox(w * 0.3, h * 0.5, 0.004, 0.006, 2)} c={shade(look.pants, 0.9)} p={[sd * w * 0.22, -h * 0.05, -t / 2 - 0.0015]} ink={0.004} shadow={false} />
+			))}
+		</group>
+	);
+};
+
 // ------------------------- the character -------------------------
 export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: number}> = ({look, pose, position, scale = 1}) => {
 	const r = rigOf(look, pose);
@@ -724,7 +904,10 @@ export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: 
 			<group position={[jx, r.hipY, 0]}>
 				<Leg look={look} leg={r.legs[0]} side={1} />
 				<Leg look={look} leg={r.legs[1]} side={-1} />
-				<Part g={G.rbox(D.torsoW * 0.8, D.torso * 0.22, D.torsoD * 0.82, D.torso * 0.08, 4)} c={look.pants} p={[0, -D.torso * 0.08, 0]} r={[r.L * 0.5, 0, 0]} ink={0.012} />
+				<group position={[0, -D.torso * 0.08, 0]} rotation={[r.L * 0.5, 0, 0]}>
+					<Part g={G.rbox(D.torsoW * 0.8, D.torso * 0.22, D.torsoD * 0.82, D.torso * 0.08, 6)} c={look.pants} ink={0.012} />
+					<PantsDetail look={look} w={D.torsoW * 0.8} h={D.torso * 0.22} t={D.torsoD * 0.82} />
+				</group>
 				<group rotation={[r.L, 0, pose.sideLean ?? 0]}>
 					<Torso look={look} />
 					<Arm look={look} p={pose} side={1} />

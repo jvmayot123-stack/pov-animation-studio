@@ -38,9 +38,9 @@ const isRed = (c: THREE.Color) => {
 	return (hsl.h < 0.035 || hsl.h > 0.955) && hsl.s > 0.55 && hsl.l > 0.2 && hsl.l < 0.75;
 };
 const cache = new Map<string, THREE.Material>();
-export type MatOpt = {hero?: boolean; flat?: boolean; emissive?: number; opacity?: number; side?: THREE.Side};
+export type MatOpt = {hero?: boolean; flat?: boolean; emissive?: number; opacity?: number; side?: THREE.Side; sheen?: boolean};
 export const mat = (color: string, o: MatOpt = {}): THREE.Material => {
-	const key = `${color}|${o.hero ? 1 : 0}|${o.flat ? 1 : 0}|${o.emissive ?? 0}|${o.opacity ?? 1}|${o.side ?? 0}`;
+	const key = `${color}|${o.hero ? 1 : 0}|${o.flat ? 1 : 0}|${o.emissive ?? 0}|${o.opacity ?? 1}|${o.side ?? 0}|${o.sheen ? 1 : 0}`;
 	const hit = cache.get(key);
 	if (hit) return hit;
 	const c = new THREE.Color(color);
@@ -52,19 +52,32 @@ export const mat = (color: string, o: MatOpt = {}): THREE.Material => {
 		m = new THREE.MeshToonMaterial({color: c, gradientMap: grad(), transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide});
 		if (o.emissive) (m as THREE.MeshToonMaterial).emissive = c.clone().multiplyScalar(o.emissive);
 	}
-	if (greyable) {
+	// HD pass: a soft rim light on the hero cast (clean, readable body edges) and a toon "shine band"
+	// on hair (a lighter ring across the top of the head, like the old videos' glossy hair)
+	const rim = !!o.hero && !o.flat;
+	const sheen = !!o.sheen && !o.flat;
+	if (greyable || rim || sheen) {
 		m.onBeforeCompile = (sh) => {
-			sh.uniforms.uGrey = GREY;
-			sh.fragmentShader = sh.fragmentShader
-				.replace('void main() {', 'uniform float uGrey;\nvoid main() {')
-				.replace(
-					/}\s*$/,
-					`  float gL = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+			if (greyable) sh.uniforms.uGrey = GREY;
+			let tail = '';
+			if (rim)
+				tail += `  float ndv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+  float rimK = pow(1.0 - ndv, 3.0);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.22 + vec3(0.045, 0.05, 0.06), rimK * 0.55);
+`;
+			if (sheen)
+				tail += `  vec3 nS = normalize(normal);
+  float band = smoothstep(0.40, 0.47, nS.y) * (1.0 - smoothstep(0.64, 0.71, nS.y)) * (1.0 - smoothstep(0.5, 0.78, abs(nS.x)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.55 + vec3(0.12, 0.125, 0.15), band * 0.55);
+`;
+			if (greyable)
+				tail += `  float gL = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(gL) * vec3(0.97, 0.99, 1.03), uGrey * 0.96);
-}`,
-				);
+`;
+			sh.fragmentShader = sh.fragmentShader.replace(/}\s*$/, tail + '}');
+			if (greyable) sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uGrey;\nvoid main() {');
 		};
-		m.customProgramCacheKey = () => 'grey';
+		m.customProgramCacheKey = () => `fx${greyable ? 1 : 0}${rim ? 1 : 0}${sheen ? 1 : 0}`;
 	}
 	cache.set(key, m);
 	return m;
