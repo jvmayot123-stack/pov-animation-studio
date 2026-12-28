@@ -58,70 +58,7 @@ const Heart: React.FC<{t: number}> = ({t}) => {
 		</>
 	);
 };
-// ---------- the choices ----------
-type Choice = {a: string; b: string; chose: string};
-const CHOICES: Choice[] = [
-	{a: 'SAY "PIP IS LYING!"', b: 'PLAY AGAIN TO PROVE IT', chose: 'PLAY AGAIN TO PROVE IT'},
-	{a: 'OPEN THE DOOR', b: 'KEEP IT SHUT', chose: 'KEEP IT SHUT'},
-	{a: 'VOTE MILO', b: 'LOCK YOURSELF IN TO PROVE IT', chose: 'LOCK YOURSELF IN TO PROVE IT'},
-	{a: 'SEARCH THE CABIN FOR MILO', b: 'CALL UNCLE RAY', chose: 'CALL UNCLE RAY'},
-	{a: 'RUN FOR THE DOOR', b: 'PLAY ONE LAST GAME', chose: 'PLAY ONE LAST GAME'},
-];
-const ChoiceCard: React.FC<{t: number}> = ({t}) => {
-	for (let i = 0; i < 5; i++) {
-		const e = ev('choice' + (i + 1));
-		if (!e || t < e.s || t > e.e) continue;
-		const c = CHOICES[i];
-		const a = pop(t, e.s, 0.25, 2.2);
-		const b1 = pop(t, e.s + 0.35, 0.22, 2.4);
-		const o = pop(t, e.s + 0.5, 0.2, 2.4);
-		const b2 = pop(t, e.s + 0.62, 0.22, 2.4);
-		const sub = pop(t, e.s + 1.1, 0.3, 2.4);
-		const bar = interpolate(t, [e.s + 0.6, e.e], [1, 0], clamp);
-		const out = interpolate(t, [e.e - 0.25, e.e], [1, 0], clamp);
-		const btn = (emo: string, txt: string, bg: string, sh: string, k: number) => (
-			<div style={{transform: `scale(${k})`, opacity: k, padding: '26px 34px', borderRadius: 26, background: bg, border: `8px solid ${INK}`, boxShadow: `0 12px 0 ${sh}`, fontFamily: FONT, fontWeight: 700, fontSize: txt.length > 22 ? 52 : 60, color: '#fff', width: 760, textAlign: 'center'}}>
-				{emo} {txt}
-			</div>
-		);
-		const bell = Math.sin((t - e.s) * 6) * 12 * Math.max(0, 1 - (t - e.s - 1.1) / 3);
-		return (
-			<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: `rgba(4,5,12,${0.55 * a * out})`, opacity: out}}>
-				<div style={{textAlign: 'center'}}>
-					<div style={{fontFamily: FONT, fontWeight: 700, fontSize: 120, lineHeight: 1, color: '#ffd23f', ...stroke(18), textShadow: '0 10px 0 #3a1d08', transform: `scale(${1.35 - 0.35 * a})`, opacity: a}}>WHAT WOULD YOU DO?</div>
-					<div style={{display: 'flex', gap: 40, alignItems: 'center', justifyContent: 'center', marginTop: 56}}>
-						{btn('🟥', c.a, '#e2364b', '#7d1426', b1)}
-						<div style={{fontFamily: FONT, fontWeight: 700, fontSize: 72, color: '#ffd23f', ...stroke(12), opacity: o, transform: `scale(${o})`}}>OR</div>
-						{btn('🟦', c.b, '#2f6fe0', '#153a80', b2)}
-					</div>
-					<div style={{width: 900, height: 18, margin: '50px auto 0', borderRadius: 10, background: 'rgba(14,10,28,0.7)', border: `4px solid ${INK}`}}>
-						<div style={{width: `${bar * 100}%`, height: '100%', borderRadius: 10, background: '#ffd23f'}} />
-					</div>
-					<div style={{marginTop: 26, fontFamily: FONT, fontWeight: 700, fontSize: 46, color: '#fff', ...stroke(9), opacity: b2}}>Comment 🟥 or 🟦 below 👇</div>
-					<div style={{display: 'inline-flex', alignItems: 'center', gap: 14, marginTop: 22, padding: '12px 34px', borderRadius: 40, background: '#e8262b', border: `6px solid ${INK}`, fontFamily: FONT, fontWeight: 700, fontSize: 42, color: '#fff', transform: `scale(${sub})`, opacity: sub}}>
-						<span style={{display: 'inline-block', transform: `rotate(${bell}deg)`}}>🔔</span> SUBSCRIBE so you don't miss what happens
-					</div>
-				</div>
-			</AbsoluteFill>
-		);
-	}
-	return null;
-};
-const YouChose: React.FC<{t: number}> = ({t}) => {
-	for (let i = 0; i < 5; i++) {
-		const e = ev('chose' + (i + 1));
-		if (!e || t < e.s || t > e.e) continue;
-		const a = fade(t, e.s, e.e, 0.15, 0.3);
-		const k = pop(t, e.s, 0.3, 2.2);
-		return (
-			<AbsoluteFill style={{alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 120, opacity: a}}>
-				<div style={{fontFamily: FONT, fontWeight: 600, fontSize: 44, color: '#e4e8f4', ...stroke(8), letterSpacing: 3}}>YOU CHOSE:</div>
-				<div style={{marginTop: 12, padding: '18px 40px', borderRadius: 24, background: '#2f6fe0', border: `7px solid ${INK}`, boxShadow: '0 10px 0 #153a80', fontFamily: FONT, fontWeight: 700, fontSize: 64, color: '#fff', transform: `scale(${k})`}}>🟦 {CHOICES[i].chose}</div>
-			</AbsoluteFill>
-		);
-	}
-	return null;
-};
+// ---------- the choices: drawn on the overlay layer (TelOverlay) ----------
 // ---------- looking out through the closet keyhole (Part 4): black all round a keyhole-shaped hole ----------
 const KeyholeMask: React.FC<{t: number}> = ({t}) => {
 	const w = KEYHOLE_VIEWS.find(([a, b]) => t >= a && t < b);
@@ -303,8 +240,7 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 						{(t >= T('#video') && t < T('#video_splash e')) || inMemory(t) ? null : <Heart t={t} />}
 			{/* the title card, the top-left label (with Uncle Ray's countdown) and the subtitles are a separate
 			    see-through layer laid over the picture at the end (TelOverlay) */}
-			<ChoiceCard t={t} />
-			<YouChose t={t} />
+			{/* the choice cards (with the YOU CHOSE reveal) are on the overlay layer too */}
 			<WhiteFlash t={t} />
 			<NextDay t={t} />
 			<EndCard t={t} />
