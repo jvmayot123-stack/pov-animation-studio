@@ -26,10 +26,10 @@ const useFonts = () => {
 	return ready;
 };
 
-// ---------- title: cream brush letters with a red glow, a red typewriter line, a yellow time line ----------
-const TAG = "One of you isn't real.";
+// ---------- title, The Substitute's design: big cream brush letters with a soft dark edge over the dimmed
+// scene, and a yellow time line under them ----------
 const WHEN = 'TONIGHT · 9:40 PM';
-const glow = (k: number) => `0 0 10px rgba(255,36,48,${0.95 * k}), 0 0 26px rgba(235,10,28,${0.85 * k}), 0 0 60px rgba(190,0,16,${0.6 * k}), 0 7px 2px rgba(25,0,4,0.55)`;
+const EDGE = '0 2px 0 rgba(40,30,26,0.9), 2px 6px 0 rgba(28,20,18,0.55), 0 0 4px rgba(20,14,12,0.6), 0 12px 24px rgba(0,0,0,0.45)';
 const Title: React.FC<{t: number}> = ({t}) => {
 	const s = titleAt(t);
 	if (!s) return null;
@@ -38,24 +38,16 @@ const Title: React.FC<{t: number}> = ({t}) => {
 	const pop = (d0: number, k = 1.7) => interpolate(dt, [d0, d0 + 0.42], [0, 1], {...clamp, easing: Easing.out(Easing.back(k))});
 	const k1 = pop(0.12);
 	const k2 = pop(0.34);
-	// the red line types itself out, one letter at a time
-	const n = Math.floor(interpolate(dt, [0.85, 1.75], [0, TAG.length], clamp));
-	const k3 = pop(1.85, 2.2);
-	// a slow flicker in the red glow (never in the letters), like a sign in a storm
-	const fl = 0.8 + 0.2 * Math.sin(dt * 9.3) * Math.sin(dt * 3.7);
+	const k3 = pop(1.1, 2.2);
 	const line = (txt: string, k: number) => (
-		<div style={{fontFamily: BRUSH, fontSize: 138, lineHeight: 1.04, letterSpacing: 3, color: '#fbf4ea', textShadow: glow(fl), opacity: k > 0 ? Math.min(1, k * 1.4) : 0, transform: `scale(${0.7 + 0.3 * k}) rotate(-1.5deg)`, whiteSpace: 'nowrap'}}>{txt}</div>
+		<div style={{fontFamily: BRUSH, fontSize: 152, lineHeight: 1.02, letterSpacing: 2, color: '#f8f2e8', textShadow: EDGE, opacity: k > 0 ? Math.min(1, k * 1.4) : 0, transform: `scale(${0.7 + 0.3 * k})`, whiteSpace: 'nowrap'}}>{txt}</div>
 	);
 	return (
-		<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: `radial-gradient(ellipse at center, rgba(40,0,6,${0.55 * a}) 0%, rgba(14,0,3,${0.82 * a}) 70%, rgba(4,0,1,${0.92 * a}) 100%)`}}>
-			<div style={{textAlign: 'center', opacity: a, marginTop: -20}}>
+		<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: `radial-gradient(ellipse at center, rgba(0,0,0,${0.18 * a}) 35%, rgba(0,0,0,${0.5 * a}) 100%)`}}>
+			<div style={{textAlign: 'center', opacity: a, marginTop: 40}}>
 				{line('NEVER PLAY TELEPHONE', k1)}
 				{line('IN THE DARK', k2)}
-				<div style={{marginTop: 38, height: 74, fontFamily: TYPE, fontSize: 66, color: '#ff2433', letterSpacing: 3, textShadow: '0 0 14px rgba(255,20,36,0.5), 0 3px 0 rgba(20,0,0,0.7)', whiteSpace: 'pre'}}>
-					{TAG.slice(0, n)}
-					<span style={{opacity: 0}}>{TAG.slice(n)}</span>
-				</div>
-				<div style={{marginTop: 26, fontFamily: FONT, fontWeight: 700, fontSize: 70, letterSpacing: 1, color: '#ffc81e', ...stroke(10, '#2a1400'), textShadow: '0 0 18px rgba(255,170,20,0.35), 0 6px 0 rgba(30,12,0,0.8)', transform: `scale(${k3})`, opacity: k3 > 0 ? 1 : 0}}>
+				<div style={{marginTop: 56, fontFamily: FONT, fontWeight: 700, fontSize: 84, letterSpacing: 0, color: '#ffd21c', ...stroke(11, '#2b1500'), textShadow: '0 6px 0 rgba(30,14,0,0.85), 0 0 16px rgba(255,180,20,0.3)', transform: `scale(${k3})`, opacity: k3 > 0 ? 1 : 0}}>
 					{WHEN}
 				</div>
 			</div>
