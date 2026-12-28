@@ -16,11 +16,13 @@ const RANGES: [number, number][] = [
 	[106.3, 133.82], // the end of round one, the swing to Sam, the match
 	[133.82, 140.16], // lights back on: Pip is suddenly standing somewhere else (a cut, as before)
 	[151.91, 158.6], // Part 2 opens
-	[172.66, 214.62], // who said it wrong
+	[172.66, 191.42], // who said it wrong
+	[203.1, 214.62], // (between them Jada reads the closet door with her back to Sam: the old shots of the door)
 	[225.78, 259.27], // the argument
 	[315.7, 364.63], // Part 3: Ben, Tessa, Milo, Pip
 	[422.54, 460.11], // Part 4: the closet door opens, Milo is gone, his phone, the window
-	[481.62, 534.0], // Part 5: Uncle Ray on the phone
+	[481.62, 510.48], // Part 5: Uncle Ray on the phone... Pip is gone
+	[519.29, 534.0], // (Sam's face and the cabin in between, as before: an empty window for 9 s says nothing)
 	[545.82, 554.25], // there's no Pip (from Pip's line: Jada had her back to him before it)
 	[604.07, 640.34], // Part 6: the last game with Pip
 	[656.79, 667.09], // Pip bursts
@@ -39,6 +41,9 @@ const HANDS: [number, number][] = [
 // a look that frames something else than the shot it replaced (the end: Mom and Pip together, not Pip under a
 // headless Mom)
 const OVERRIDE: [number, string][] = [[760.88, 'MOM+PIP']];
+// looks added by hand where the person talking turns their back on Sam to look at something: Sam looks at it too
+const EXTRA: [number, string | V3][] = [
+];
 const NEAR = 0.9; // looks closer together than this merge into one (a head that turns every half second twitches)
 const present = (k: string, t: number) => {
 	const a = frameAt(t).ctx.acts.get(k);
@@ -106,6 +111,7 @@ export const withPov = (shots: Shot[]): Shot[] => {
 			if (!present(l.spk, l.s + 0.1) || sceneAt(l.s) === 'black') continue;
 			keys.push({t: l.s - 0.25, to: l.spk, spk: true});
 		}
+		for (const [t, to] of EXTRA) if (t >= a && t < b) keys.push({t, to, src: {t, k: 'pov', to}});
 		keys.sort((x, y) => x.t - y.t);
 		const res: Key[] = [];
 		for (const k of keys) {
