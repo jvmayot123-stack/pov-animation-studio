@@ -644,8 +644,10 @@ const Hair: React.FC<{look: KidLook; R: number}> = ({look, R}) => {
 		return (
 			<group>
 				{helmet(0.45)}
-				<Part g={G.cap(R * 1.1, seg, 0.5)} c={cc} r={[-0.25, 0, 0]} p={[0, R * 0.08, 0]} ink={W} />
-				<Part g={G.cyl(R * 0.78, R * 0.78, R * 0.07, 18)} c={shade(cc, 0.85)} p={[0, R * 0.42, R * 0.82]} r={[0.25, 0, 0]} s={[1, 1, 0.72]} ink={W * 0.8} />
+				{/* worn pushed back, the brim up above the eyes (they sit high on these faces): from above, when he sits on
+				    the floor and Sam stands, the brim used to cover them */}
+				<Part g={G.cap(R * 1.1, seg, 0.5)} c={cc} r={[-0.48, 0, 0]} p={[0, R * 0.12, -R * 0.03]} ink={W} />
+				<Part g={G.cyl(R * 0.74, R * 0.74, R * 0.07, 18)} c={shade(cc, 0.85)} p={[0, R * 0.66, R * 0.92]} r={[-0.28, 0, 0]} s={[1, 1, 0.58]} ink={W * 0.8} />
 			</group>
 		);
 	}
