@@ -1,4 +1,4 @@
-import {V3, lerp, ease, clamp01, lerp3, nz, rotY, addv, subv, scalev, lenv, dist2} from '../sign/kit';
+import {V3, lerp, ease, clamp01, lerp3, nz, rotY, addv, subv, scalev, lenv, dist2, wrapPi} from '../sign/kit';
 import {headCenter} from '../sign/Kid';
 import {Frame, frameAt, tgtAt} from './blocking';
 import {CAB} from './cabin';
@@ -31,6 +31,9 @@ export type Shot = {
 	hh?: number; // hand-held amount (0 = locked off)
 	roll?: number;
 	pov?: boolean;
+	cut?: boolean; // a POV shot that cuts in (no head turn from the POV before it)
+	hands?: boolean; // POV: Sam's body (not his head) is drawn, so his hands and what they hold show
+	auto?: boolean; // made by the POV pass
 };
 export type Cam = {pos: V3; tgt: V3; fov: number; roll?: number};
 const headOf = (f: Frame, k: string): V3 | null => {
@@ -291,6 +294,10 @@ export const setShots = (s: Shot[]) => {
 	SHOTS = [...s].sort((a, b) => a.t - b.t);
 	VCACHE.clear();
 	ACACHE.clear();
+	POVF.clear();
+	POVT.clear();
+	POVL.clear();
+	POVS.clear();
 };
 export const shotIndex = (t: number) => {
 	let i = 0;
@@ -368,7 +375,207 @@ const anchorOf = (s: Shot, i: number, t0: number, t1: number, vr: Vr): Anchor | 
 	ACACHE.set(i, best);
 	return best;
 };
-export type CamOut = Cam & {idx: number; pov: boolean};
+export type CamOut = Cam & {idx: number; pov: boolean; hands?: boolean};
+// ---------------------------------------------------------------------
+// POV: through Sam's eyes. Back-to-back POV shots don't cut: the head turns from one target to the next (a quick
+// eased turn, longer for a bigger one), and keeps following a target that moves. A face sits a little above the
+// middle of the frame, the way you look at someone.
+const povPt = (f: Frame, to: string | V3): V3 => {
+	if (typeof to === 'string' && to.includes('+')) {
+		const ps = to.split('+').map((k) => tgtAt(f, k));
+		return scalev(ps.reduce((a, b) => addv(a, b), [0, 0, 0] as V3), 1 / ps.length);
+	}
+	return tgtAt(f, to);
+};
+// frames looked up again and again by the POV (the eye and the subject are smoothed over neighbouring frames): a
+// small bounded cache, each frame still a pure function of its time
+const FRC = new Map<number, Frame>();
+const fAt = (t: number): Frame => {
+	const k = Math.round(t * 3000);
+	const hit = FRC.get(k);
+	if (hit) return hit;
+	const f = frameAt(t);
+	if (FRC.size > 96) FRC.delete(FRC.keys().next().value!);
+	FRC.set(k, f);
+	return f;
+};
+// the subject's point, followed the way an eye does: smoothed over ±0.2 s (a head bob doesn't drag the picture
+// with it, and a sudden move is followed in one soft turn, not a jerk). Never reaches back before the look began.
+const povPtS = (i: number, f: Frame): V3 => {
+	const s = SHOTS[i];
+	const to = s.to!;
+	const p0 = povPt(f, to);
+	const acc: V3 = [p0[0] * 7, p0[1] * 7, p0[2] * 7];
+	let ws = 7;
+	for (let j = -6; j <= 6; j++) {
+		if (j === 0) continue;
+		const tt = f.t + j / 30;
+		if (tt < s.t) continue;
+		const p = povPt(fAt(tt), to);
+		if (lenv(subv(p, p0)) > 0.6) continue; // they're somewhere else (a jump in the dark)
+		const w = 7 - Math.abs(j);
+		for (let q = 0; q < 3; q++) acc[q] += p[q] * w;
+		ws += w;
+	}
+	return scalev(acc, 1 / ws);
+};
+const isFace = (to: string | V3) => typeof to === 'string' && !to.includes('.');
+const povDir = (eye: V3, p: V3, face: boolean): [number, number] => {
+	const dx = p[0] - eye[0];
+	const dz = p[2] - eye[2];
+	const h = Math.max(0.05, Math.hypot(dx, dz));
+	return [Math.atan2(dx, dz), Math.atan2(p[1] - eye[1], h) - (face ? 0.1 : 0)];
+};
+const POVF = new Map<number, number>();
+const POVT = new Map<number, number>();
+// the lens for a made POV: about a metre of the subject top to bottom (two people: both in, with room)
+const povFov = (i: number): number => {
+	const s = SHOTS[i];
+	if (s.fov !== undefined) return s.fov;
+	const hit = POVF.get(i);
+	if (hit !== undefined) return hit;
+	const f = frameAt(s.t + 0.05);
+	const eye = samEye(f);
+	const d = lenv(subv(povPt(f, s.to!), eye));
+	let fov = (2 * Math.atan(0.5 / Math.max(0.3, d)) * 180) / Math.PI;
+	if (typeof s.to === 'string' && s.to.includes('+')) {
+		const [a, b] = s.to.split('+').map((k) => povDir(eye, tgtAt(f, k), false));
+		fov = Math.max(fov, (Math.abs(wrapPi(a[0] - b[0])) * 180) / Math.PI / (16 / 9) + 26);
+	}
+	fov = Math.max(34, Math.min(60, fov));
+	POVF.set(i, fov);
+	return fov;
+};
+const povTurn = (i: number): number => {
+	const s = SHOTS[i];
+	if (s.dur !== undefined) return s.dur;
+	const hit = POVT.get(i);
+	if (hit !== undefined) return hit;
+	const f = frameAt(s.t);
+	const eye = samEye(f);
+	const a = povDir(eye, povPt(f, SHOTS[i - 1].to!), false);
+	const b = povDir(eye, povPt(f, s.to!), false);
+	const d = Math.hypot(wrapPi(b[0] - a[0]), b[1] - a[1]);
+	// (and never faster than ~2.4 rad/s on average: a quicker swing reads as a whip pan)
+	const hd = Math.max(0.34, Math.min(1.05, 0.3 + 0.3 * d), d / 2.4);
+	POVT.set(i, hd);
+	return hd;
+};
+// a POV that would look straight into the back of someone standing in front of Sam leans to see past them, the
+// way you do in a crowd (sideways up to 30 cm, a little up or down). Chosen once per look, from three moments of
+// it (or a step back); the lean eases over with the head turn. (Sam's own head isn't drawn in a POV, so nothing gives it away.)
+const POVL = new Map<number, V3>();
+const subjKeys = (to: string | V3): string[] => (typeof to === 'string' ? to.split('+').map((k) => k.split('.')[0]) : []);
+const povLean = (i: number): V3 => {
+	const hit = POVL.get(i);
+	if (hit) return hit;
+	const s = SHOTS[i];
+	const t1 = i + 1 < SHOTS.length ? SHOTS[i + 1].t : s.t + 3;
+	const ts = [s.t + 0.1, s.t + (t1 - s.t) * 0.5, Math.max(s.t + 0.15, t1 - 0.15)];
+	const fov = povFov(i);
+	const skip = ['SAM', ...subjKeys(s.to!)];
+	let best: V3 = [0, 0, 0];
+	let bestS = Infinity;
+	const fr = ts.map((tt) => frameAt(tt));
+	for (const lat of [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.45, -0.45])
+		for (const up of [0, 0.07, 0.14, -0.06])
+			for (const bk of [0, 0.2]) {
+			let sc = Math.abs(lat) * 0.9 + Math.abs(up) * 2.5 + bk * 1.5;
+			let off: V3 = [0, 0, 0];
+			fr.forEach((f, j) => {
+				const e0 = spacedEye(f);
+				const p = povPt(f, s.to!);
+				const yaw = Math.atan2(p[0] - e0[0], p[2] - e0[2]);
+				const o: V3 = [Math.cos(yaw) * lat - Math.sin(yaw) * bk, up, -Math.sin(yaw) * lat - Math.cos(yaw) * bk];
+				if (j === 0) off = o;
+				const e = addv(e0, off);
+				const c: Cam = {pos: e, tgt: p, fov};
+				sc += clutter(f, c, skip, p) + occl(f, e, p, skip) * 1.5 + roomOk(e) * 2;
+				for (const a of f.acts) if (a.key !== 'SAM' && lenv(subv(headOfAct(a), e)) < SPACE) sc += 3;
+			});
+			if (sc < bestS - 1e-6) {
+				bestS = sc;
+				best = off;
+			}
+			}
+	POVL.set(i, best);
+	return best;
+};
+const POVS = new Map<number, number>();
+const povSide = (i: number): number => {
+	const hit = POVS.get(i);
+	if (hit !== undefined) return hit;
+	const s = SHOTS[i];
+	const f = frameAt(s.t);
+	const eye = samEye(f);
+	const y0 = povAim(i - 1, f, eye, 1)[0];
+	const y1 = povDir(eye, povPt(f, s.to!), false)[0];
+	const d = wrapPi(y1 - y0);
+	POVS.set(i, d);
+	return d;
+};
+const povAim = (i: number, f: Frame, eye: V3, depth = 0): [number, number, number] => {
+	const s = SHOTS[i];
+	let [y, p] = povDir(eye, povPtS(i, f), isFace(s.to!));
+	let fov = povFov(i);
+	if (i > 0 && SHOTS[i - 1].k === 'pov' && !s.cut && depth < 4) {
+		const u = ease(clamp01((f.t - s.t) / povTurn(i)));
+		if (u < 1) {
+			const [y0, p0, f0] = povAim(i - 1, f, eye, depth + 1);
+			// which way round the head turns is decided once, when the turn starts (deciding it every frame flipped a
+			// turn of nearly half a circle from one side to the other in a single frame)
+			const dS = povSide(i);
+			y = y0 + (dS + wrapPi(wrapPi(y - y0) - dS)) * u;
+			p = lerp(p0, p, u);
+			fov = lerp(f0, fov, u);
+		}
+	}
+	return [y, p, fov];
+};
+// Sam's eye, smoothed over a few frames (his nods and syllable bobs don't shake the picture; a walk still bobs)
+// nobody's face comes nearer the lens than this: Sam's own head isn't drawn in a POV, so the lens can lean back a
+// little from someone huddled right next to him (a face 25 cm from the lens filled the frame with one cheek)
+const SPACE = 0.5;
+const spacedEye = (f: Frame): V3 => {
+	let e = samEye(f);
+	for (let it = 0; it < 2; it++)
+		for (const a of f.acts) {
+			if (a.key === 'SAM') continue;
+			const h = headOfAct(a);
+			const v = subv(e, h);
+			const d = lenv(v);
+			if (d < SPACE && d > 1e-3) e = addv(h, scalev(v, SPACE / d));
+		}
+	return e;
+};
+const povEye = (f: Frame): V3 => {
+	const e0 = spacedEye(f);
+	const acc: V3 = [e0[0] * 4, e0[1] * 4, e0[2] * 4];
+	let ws = 4;
+	for (const j of [-3, -2, -1, 1, 2, 3]) {
+		const e = spacedEye(fAt(f.t + j / 30));
+		if (lenv(subv(e, e0)) > 0.3) continue; // a cut to somewhere else
+		const w = 4 - Math.abs(j);
+		for (let q = 0; q < 3; q++) acc[q] += e[q] * w;
+		ws += w;
+	}
+	return scalev(acc, 1 / ws);
+};
+const povLeanAt = (i: number, f: Frame, depth = 0): V3 => {
+	const s = SHOTS[i];
+	const l = povLean(i);
+	if (i > 0 && SHOTS[i - 1].k === 'pov' && !s.cut && depth < 4) {
+		const u = ease(clamp01((f.t - s.t) / povTurn(i)));
+		if (u < 1) return lerp3(povLeanAt(i - 1, f, depth + 1), l, u);
+	}
+	return l;
+};
+const povCam = (f: Frame, i: number): Cam => {
+	const eye = addv(povEye(f), povLeanAt(i, f));
+	const [y, p, fov] = povAim(i, f, eye);
+	const dir: V3 = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)];
+	return {pos: eye, tgt: addv(eye, scalev(dir, 2)), fov, roll: SHOTS[i].roll};
+};
 export const cameraAt = (f: Frame): CamOut | null => {
 	const t = f.t;
 	const i = shotIndex(t);
@@ -376,6 +583,12 @@ export const cameraAt = (f: Frame): CamOut | null => {
 	if (!s) return null;
 	const t0 = s.t;
 	const t1 = i + 1 < SHOTS.length ? SHOTS[i + 1].t : t0 + 4;
+	if (s.k === 'pov' && f.ctx.acts.get('SAM')) {
+		let pc = povCam(f, i);
+		const hp = s.hh ?? 0;
+		if (hp > 0) pc = {...pc, tgt: [pc.tgt[0] + nz(t * 0.7, 2.9) * 0.018 * hp, pc.tgt[1] + nz(t * 0.85, 5.3) * 0.012 * hp, pc.tgt[2] + nz(t * 0.75, 8.1) * 0.012 * hp]};
+		return {...pc, idx: i, pov: true, hands: !!s.hands};
+	}
 		const vr = s.k === 'cu' || s.k === 'two' || s.k === 'ots' ? pickVariant(s, i, t0, t1) : V0;
 	const anch = s.k === 'cu' || s.k === 'two' ? anchorOf(s, i, t0, t1, vr) : null;
 	const ev = (ff: Frame): Cam | null => {
@@ -421,5 +634,5 @@ export const cameraAt = (f: Frame): CamOut | null => {
 	}
 	return {...c, idx: i, pov: s.k === 'pov' || !!s.pov};
 };
-export const _cam = {lenv, dist2, roomOk};
+export const _cam = {lenv, dist2, roomOk, occl, clutter};
 export type {Act};

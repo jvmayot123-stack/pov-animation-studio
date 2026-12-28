@@ -1,3 +1,4 @@
+import {withPov} from './povpass';
 import React from 'react';
 import {getInputProps} from 'remotion';
 import * as THREE from 'three';
@@ -29,7 +30,7 @@ import {SHOTS5} from './shots5';
 import {TruckSet} from './truck';
 import {MILO_PHONE_AT, MILO_RING, SEEP_AT} from './b4';
 
-setShots([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4, ...SHOTS5, ...SHOTS6]);
+setShots(withPov([...SHOTS1, ...SHOTS2, ...SHOTS3, ...SHOTS4, ...SHOTS5, ...SHOTS6]));
 
 // =====================================================================
 // One frame of the film: the set, the cast, props in their hands, the light, the lens.
@@ -278,7 +279,7 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 				.map((h) => ({p: addv(h.lens, scalev(h.dir, 0.01)), at: addv(h.lens, scalev(h.dir, 3)), on: h.on * Math.min(1, Math.max(0.22, (h.aimD / 2.1) ** 2)) * (vid && h.who === 'MILO' ? 0.07 : 1)}));
 		// the lit phone (not the torch) nearest the lens: its screen faces its holder, so the glow sits just behind it
 	const scr = held
-		.filter((h) => !h.torch && !h.dead && h.on > 0.05 && !(c!.pov && h.who === 'SAM') && (closetShut < 0.5 || inCloset(h.lens) === camCloset))
+		.filter((h) => !h.torch && !h.dead && h.on > 0.05 && !(c!.pov && !c!.hands && h.who === 'SAM') && (closetShut < 0.5 || inCloset(h.lens) === camCloset))
 		.sort((a, b) => dist2(a.p, c!.pos) - dist2(b.p, c!.pos))[0];
 	const screenGlow: V3 | null = scr && dist2(scr.p, c.pos) < 9 ? addv(scr.p, scalev(scr.dir, -0.1)) : null;
 	const L = f.lantern;
@@ -319,7 +320,7 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 				<TelLights day={1} />
 				<HouseSet door={f.n('houseDoor')} />
 				<HeroCtx.Provider value>
-					{f.acts.filter((a) => !(c!.pov && a.key === 'SAM')).map(drawKid)}
+					{f.acts.filter((a) => !(c!.pov && !c!.hands && a.key === 'SAM')).map((a) => drawKid(c!.pov && a.key === 'SAM' ? {...a, look: {...a.look, noHead: true}} : a))}
 					<Lantern p={L.p} on={L.on} light={false} sway={L.sway} />
 					{pp && !pp.hide ? <Drips p={[pp.pos[0], pp.pos[1], pp.pos[2]]} t={t} v={f.n('pipDrip')} hem={0.42} /> : null}
 				</HeroCtx.Provider>
@@ -377,9 +378,9 @@ export const TelScene: React.FC<{t: number}> = ({t: tIn}) => {
 				winGlow={L.on}
 			/>
 			<HeroCtx.Provider value>
-				{f.acts.filter((a) => !(c!.pov && a.key === 'SAM')).map(drawKid)}
+				{f.acts.filter((a) => !(c!.pov && !c!.hands && a.key === 'SAM')).map((a) => drawKid(c!.pov && a.key === 'SAM' ? {...a, look: {...a.look, noHead: true}} : a))}
 				<Lantern p={L.p} on={L.on} light={false} sway={L.sway} />
-				{held.filter((h) => !(c!.pov && h.who === 'SAM') && !(vid && h.who === 'MILO')).map((h) => (h.torch ? <Torch key={h.who} p={h.p} dir={h.dir} quat={h.q} on={h.on} cone={coneK(h, c!.pos)} /> : <Phone key={h.who} p={h.p} dir={h.dir} quat={h.q} light={h.on} dead={h.dead} screen={0.7} cone={coneK(h, c!.pos)} />))}
+				{held.filter((h) => !(c!.pov && !c!.hands && h.who === 'SAM') && !(vid && h.who === 'MILO')).map((h) => (h.torch ? <Torch key={h.who} p={h.p} dir={h.dir} quat={h.q} on={h.on} cone={coneK(h, c!.pos)} /> : <Phone key={h.who} p={h.p} dir={h.dir} quat={h.q} light={h.on} dead={h.dead} screen={0.7} cone={coneK(h, c!.pos)} />))}
 								{matchP ? <Match p={matchP} a={match} /> : null}
 				{/* Milo's phone where he went under: face up on the boards, still recording */}
 				{f.n('miloPhone') > 0.5 && !vid ? (

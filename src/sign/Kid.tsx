@@ -44,6 +44,7 @@ export type KidLook = {
 	hoodUp?: boolean; // hood worn over the head (in the top colour), open around the face
 		drips?: boolean; // water keeps dripping off the hood and hem (uses pose.tearT as the clock)
 	noHands?: boolean; // empty sleeves (a one-frame horror beat)
+	noHead?: boolean; // POV: the body without the head and neck (the lens is where the eyes would be)
 	drowned?: boolean; // the reflection version: no face at all, wet hair hanging over it
 };
 export type KidPose = {
@@ -1381,6 +1382,7 @@ export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: 
 					<Torso look={look} />
 					<Arm look={look} p={pose} side={1} />
 					<Arm look={look} p={pose} side={-1} />
+					{look.noHead ? null : (
 					<group position={[0, D.torso, 0]} rotation={new THREE.Euler(pose.headPitch ?? 0, (pose.headYaw ?? 0) - 0.8 * r.twW, pose.headRoll ?? 0, 'YXZ')}>
 						{/* long neck */}
 						<Part g={G.cyl(D.neckR, D.neckR * 1.08, D.neck + D.headR * 0.5, 14)} c={look.skin} p={[0, (D.neck + D.headR * 0.5) / 2 - 0.01, 0]} ink={0.008} />
@@ -1390,6 +1392,7 @@ export const Kid: React.FC<{look: KidLook; pose: KidPose; position: V3; scale?: 
 							</NoCastCtx.Provider>
 						</group>
 					</group>
+					)}
 					{look.whistle ? (
 						<group position={[0, D.torso * 0.86, D.torsoD / 2 + 0.02]}>
 							<Part g={G.torus(0.09, 0.005, Math.PI, 12)} c="#9aa0a6" r={[0.2, 0, Math.PI]} p={[0, 0.07, -0.01]} ink={false} shadow={false} />
