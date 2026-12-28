@@ -32,84 +32,13 @@ const useFonts = () => {
 	return ready;
 };
 
-// ---------- the title ----------
-const Title: React.FC<{t: number}> = ({t}) => {
-	const e = ev('title');
-	if (!e || t < e.s || t > e.e) return null;
-	const a = fade(t, e.s, e.e, 0.35, 0.45);
-	const words = ['NEVER PLAY', 'TELEPHONE', 'IN THE DARK'];
-	return (
-		<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: `radial-gradient(ellipse at center, rgba(4,6,14,${0.25 * a}) 30%, rgba(2,3,8,${0.75 * a}) 100%)`}}>
-			<div style={{textAlign: 'center', opacity: a}}>
-				{words.map((w, i) => {
-					const k = pop(t, e.s + 0.15 + i * 0.32, 0.3, 1.8);
-					const big = i === 1;
-					const jit = big ? Math.sin(t * 2.1) * 1.5 : 0;
-					return (
-						<div key={w} style={{fontFamily: FONT, fontWeight: 700, fontSize: big ? 190 : 104, lineHeight: big ? 1.0 : 1.12, letterSpacing: big ? 6 : 10, color: big ? '#ffd23f' : '#eef1f8', ...stroke(big ? 18 : 12), textShadow: big ? '0 0 40px rgba(255,190,60,0.55), 0 14px 0 #3a1d08' : '0 8px 0 #0a0c18', transform: `translateX(${jit}px) scale(${0.85 + 0.15 * k})`, opacity: k}}>
-							{w}
-						</div>
-					);
-				})}
-				<div style={{marginTop: 26, fontFamily: TYPE, fontSize: 40, color: '#b9c6e8', letterSpacing: 4, opacity: pop(t, e.s + 1.3, 0.4, 1.2)}}>one of you isn't real</div>
-			</div>
-		</AbsoluteFill>
-	);
-};
-// ---------- PART N cards ----------
-const PART_NAMES = ['', "One of You Isn't Real", 'Sam Is Next', 'The Vote', 'Only Five Left', "There's No Pip", 'Pass It On'];
-const PartCard: React.FC<{t: number}> = ({t}) => {
-	for (let n = 1; n <= 6; n++) {
-		const e = ev('part' + n);
-		if (!e || t < e.s || t > e.e) continue;
-		const a = fade(t, e.s, e.e, 0.2, 0.35);
-		const k = pop(t, e.s, 0.35, 2);
-		const k2 = pop(t, e.s + 0.25, 0.35, 1.6);
-		return (
-			<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: `rgba(3,4,10,${0.45 * a})`}}>
-				<div style={{textAlign: 'center', opacity: a}}>
-					<div style={{display: 'inline-block', padding: '10px 38px', borderRadius: 18, background: '#ffd23f', border: `7px solid ${INK}`, fontFamily: FONT, fontWeight: 700, fontSize: 70, color: INK, letterSpacing: 8, transform: `scale(${k}) rotate(-2deg)`, boxShadow: '0 10px 0 #5a3a08'}}>PART {n}</div>
-					<div style={{marginTop: 30, fontFamily: FONT, fontWeight: 700, fontSize: 112, color: '#f2f4fa', ...stroke(14), textShadow: '0 9px 0 #0a0c18', transform: `scale(${0.8 + 0.2 * k2})`, opacity: k2}}>{PART_NAMES[n]}</div>
-				</div>
-			</AbsoluteFill>
-		);
-	}
-	return null;
-};
-// ---------- the clock: "UNCLE RAY BACK IN 20:00" (counts down from when he leaves; breaks in Part 5) ----------
-const tRay = T('#door_shut');
-const tGlitch = T('#part5') - 1;
+// the HUD (heartbeat) stays off over the cards
 const hideHud = (t: number) => {
 	for (const k of ['title', 'part1', 'part2', 'part3', 'part4', 'part5', 'part6', 'choice1', 'choice2', 'choice3', 'choice4', 'choice5', 'chose1', 'chose2', 'chose3', 'chose4', 'chose5', 'end_card']) {
 		const e = ev(k);
 		if (e && t >= e.s - 0.05 && t <= e.e + 0.05) return true;
 	}
 	return false;
-};
-const Timer: React.FC<{t: number}> = ({t}) => {
-	// gone once Uncle Ray is back (Part 6)
-	if (t < tRay + 1 || hideHud(t) || t > T('#headlights') + 2.0) return null;
-	const a = interpolate(t, [tRay + 1, tRay + 1.5], [0, 1], clamp);
-	const left = Math.max(0, 20 * 60 - (t - tRay));
-	const mm = Math.floor(left / 60);
-	const ss = Math.floor(left % 60);
-	const broken = t >= tGlitch;
-	// the glitch: digits scramble for a second, then "--:--" for good
-	const scr = broken && t < tGlitch + 1.2;
-	const txt = broken ? (scr ? `${'0123456789'[Math.floor(t * 23) % 10]}${'0123456789'[Math.floor(t * 17) % 10]}:${'0123456789'[Math.floor(t * 29) % 10]}${'0123456789'[Math.floor(t * 13) % 10]}` : '--:--') : `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-	const red = broken;
-	const off = scr ? Math.sin(t * 61) * 5 : 0;
-	return (
-		<div style={{position: 'absolute', left: 48, top: 40, opacity: a, transform: `translateX(${off}px)`}}>
-			<div style={{display: 'flex', alignItems: 'center', gap: 16, padding: '12px 26px 12px 18px', borderRadius: 20, background: 'rgba(8,10,20,0.72)', border: `4px solid ${red ? '#ff3b4a' : 'rgba(255,255,255,0.18)'}`}}>
-				<span style={{fontSize: 40}}>🕒</span>
-				<div>
-					<div style={{fontFamily: FONT, fontWeight: 600, fontSize: 24, color: '#b9c3dc', letterSpacing: 3}}>UNCLE RAY BACK IN</div>
-					<div style={{fontFamily: FONT, fontWeight: 700, fontSize: 52, lineHeight: 1, color: red ? '#ff4b58' : '#ffd23f', letterSpacing: 2}}>{txt}</div>
-				</div>
-			</div>
-		</div>
-	);
 };
 // ---------- heartbeat: a soft red pulse at the edges when the fear is high ----------
 const Heart: React.FC<{t: number}> = ({t}) => {
@@ -372,9 +301,8 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 						<MemoryFx t={t} />
 			<PhoneVideo t={t} />
 						{(t >= T('#video') && t < T('#video_splash e')) || inMemory(t) ? null : <Heart t={t} />}
-			{(t >= T('#video') && t < T('#video_splash e')) || inMemory(t) ? null : <Timer t={t} />}
-			<Title t={t} />
-			<PartCard t={t} />
+			{/* the title card, the top-left label (with Uncle Ray's countdown) and the subtitles are a separate
+			    see-through layer laid over the picture at the end (TelOverlay) */}
 			<ChoiceCard t={t} />
 			<YouChose t={t} />
 			<WhiteFlash t={t} />

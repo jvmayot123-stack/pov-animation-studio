@@ -11,7 +11,7 @@ import {talkOf, talkSoft, shapeOf, nodOf, lineOf, speakEmo} from './plan';
 // =====================================================================
 export type Post = 'stand' | 'sit' | 'kneel' | 'crouch' | 'fours' | 'bench'; // bench = on a seat, feet on the floor
 export type Emo = 'calm' | 'smile' | 'grin' | 'worried' | 'scared' | 'terror' | 'angry' | 'shock' | 'sad' | 'sly' | 'creepy' | 'pout' | 'focus' | 'bored' | 'cry' | 'relief';
-export type ArmK = 'rest' | 'lap' | 'hug' | 'mouth' | 'raise' | 'point' | 'cup' | 'phone' | 'lantern' | 'lanternUp' | 'reach' | 'grab' | 'push' | 'bang' | 'brace' | 'ear' | 'cross' | 'run' | 'hips' | 'wave' | 'hold' | 'plead' | 'none';
+export type ArmK = 'rest' | 'lap' | 'hug' | 'mouth' | 'raise' | 'point' | 'cup' | 'phone' | 'lantern' | 'lanternUp' | 'reach' | 'grab' | 'push' | 'bang' | 'brace' | 'ear' | 'cross' | 'run' | 'hips' | 'wave' | 'hold' | 'plead' | 'shrug' | 'none';
 export type Tgt = string | V3; // an actor key ('SAM'), an actor part ('SAM.ear', 'SAM.chest'), a named point, or a world point
 export type Arm = {k: ArmK; at?: Tgt; open?: number; off?: V3};
 export type Key = {
@@ -349,14 +349,24 @@ const armOf = (a: Act, base: KidPose, side: 1 | -1, spec: Arm, ctx: Ctx, run: {p
 		}
 		case 'lap':
 			return pick(ik(a, base, side, bodyPt(a, [side * 0.035, -0.02, 0.15]), 0.6));
-				case 'plead':
-			return pick(ik(a, base, side, bodyPt(a, [side * 0.012 * D, 0.31 * D, 0.2 * D]), 0.95));
+		// both hands held out in front, a hand's width apart (at the middle they sank into each other)
+		case 'plead':
+			return pick(ik(a, base, side, bodyPt(a, [side * 0.075 * D, 0.29 * D, 0.23 * D]), 0.95));
+		// open hands out to the sides at the waist, elbows bent: "what if...?"
+		case 'shrug':
+			return pick(ik(a, base, side, bodyPt(a, [side * 0.27 * D, 0.14 * D, 0.2 * D]), 1));
 		case 'hips':
 			return pick(ik(a, base, side, bodyPt(a, [side * 0.2, 0.05, -0.02]), 0.2));
-		case 'hug':
-			return pick(ik(a, base, side, bodyPt(a, [-side * 0.12 * D, 0.33 * D, 0.1 * D]), 0.75));
-		case 'cross':
-			return pick(ik(a, base, side, bodyPt(a, [-side * 0.08 * D, 0.27 * D + (side > 0 ? 0.03 : 0), 0.15 * D]), 0.3));
+		// both arms across the chest: one forearm stacked over and in front of the other (at the same height they
+		// passed through each other), and far enough forward to sit on the chest instead of inside it
+		case 'hug': {
+			const up = side > 0;
+			return pick(ik(a, base, side, bodyPt(a, [-side * (up ? HUG[0] : HUG[3]) * D, (up ? HUG[1] : HUG[4]) * D, (up ? HUG[2] : HUG[5]) * D]), 0.75));
+		}
+		case 'cross': {
+			const up = side > 0;
+			return pick(ik(a, base, side, bodyPt(a, [-side * (up ? CROSS[0] : CROSS[3]) * D, (up ? CROSS[1] : CROSS[4]) * D, (up ? CROSS[2] : CROSS[5]) * D]), 0.3));
+		}
 		case 'mouth': {
 			const p = addv(h, addv(scalev(fwd, 0.13 * a.scale), [0, -0.07 * a.scale + (side > 0 ? -0.025 : 0.0), 0]));
 			const l = rotY([side * 0.02, 0, 0], yaw);
@@ -491,6 +501,9 @@ const blendArm = (x: ArmOut, y: ArmOut, u: number, sw = 0.5): ArmOut => ({
 const isHeld = (a: Arm) => a.k === 'phone';
 // a light held in one hand points at most ~63 deg off the chest; a target further round (or behind) eases
 // back toward the front instead of twisting the arm behind the back. Smooth all the way round: no flip.
+// hand targets for hug / folded arms: [x, y, z] of the upper (left) hand, then of the lower (right) hand
+const HUG = [0.16, 0.41, 0.22, 0.18, 0.25, 0.14];
+const CROSS = [0.13, 0.34, 0.23, 0.13, 0.2, 0.18];
 const frontOnly = (d: V3, fwd: V3, A = 1.1): V3 => {
 	const h = Math.hypot(d[0], d[2]);
 	if (h < 1e-5) return d;

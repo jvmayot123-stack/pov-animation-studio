@@ -1,4 +1,4 @@
-import {V3} from '../sign/kit';
+import {V3, ease} from '../sign/kit';
 import {Key} from './rig';
 import {T} from './plan';
 import {PartData, jump} from './data';
@@ -13,6 +13,15 @@ const C = ARC_C;
 export const PIP_REL: V3 = [-0.01, 0, -0.36];
 // the briefing: Uncle Ray by the front door, the kids in a loose line in front of the couch
 export const RAY_AT: V3 = [-1.45, 0, 1.95];
+// Uncle Ray leaves: the front door swings into the room (hinge at x -1.6, 1 m wide), so he waits on the latch side,
+// outside its sweep, and the knob he pulls follows the door's angle
+const RAY_LATCH: V3 = [-0.3, 0, 2.25];
+const tPull = T('w:R03:nobody') - 0.05;
+const DOOR_D = 0.8;
+const doorAng = (t: number) => 1.35 * ease(Math.max(0, Math.min(1, (t - tPull) / DOOR_D)));
+// (the grip point sits just off the knob's face, so the fingers wrap it and never sink into the door)
+const knobAt = (a: number): V3 => [-1.6 + 0.9 * Math.cos(a) - 0.075 * Math.sin(a), 0.98, 2.62 - 0.9 * Math.sin(a) - 0.075 * Math.cos(a)];
+const tLet = tPull + 0.32;
 const BR: Record<string, V3> = {SAM: [0.62, 0, 0.05], TESSA: [-0.15, 0, 0.32], MILO: [-0.62, 0, 0.36], JADA: [-1.08, 0, 0.12], BEN: [-1.48, 0, -0.22]};
 // cold open cut 2: everyone standing, staring at the shaking front door
 const CO2: Record<string, V3> = {SAM: [0.25, 0, 0.0], TESSA: [-0.55, 0, 0.55], MILO: [-0.05, 0, 0.62], JADA: [-1.1, 0, 0.3], BEN: [-0.75, 0, -0.2], PIP: [0.75, 0, -0.45]};
@@ -186,13 +195,16 @@ export const P1: PartData = {
 			{t: tCO2 + 0.75, look: 'SAM', emo: 'terror'},
 			jump(tCO5, S(3), {post: 'sit', face: C, look: 'PIP', emo: 'terror', L: 'hug', R: 'hug'}),
 			jump(tIn, BR.MILO, {post: 'stand', face: 'RAY', look: 'RAY', emo: 'smile', L: 'rest', R: 'rest'}),
-			{t: T('M01'), emo: 'grin', L: {k: 'reach', at: [-0.9, 1.0, 1.0], open: 1}, R: {k: 'reach', at: [-0.4, 1.0, 1.0], open: 1}},
+			// "what if it's a pizza guy?": a shrug, hands out at his sides (two fixed points had crossed his arms)
+			{t: T('M01'), emo: 'grin', L: 'shrug', R: 'shrug'},
 			{t: T('M01e') + 0.3, L: 'rest', R: 'rest'},
 			{t: T('R03'), emo: 'pout'},
 			{t: T('#door_shut') + 2.6, R: {k: 'phone', at: [-0.8, 0.5, -1.4]}, look: [-0.8, 0.5, -1.4], emo: 'calm'},
 			{t: T('J01'), look: 'JADA'},
-			{t: T('M02') - 0.35, face: 'TESSA', look: 'TESSA', emo: 'sly', dur: 0.4}, // turns to her before he talks
-			{t: T('M02'), L: {k: 'reach', at: [-0.32, 0.95, 0.5], open: 1}},
+			// turns to her before he talks; the phone turns with him, lit toward the floor between them (a fixed point
+			// behind him had twisted the arm out)
+			{t: T('M02') - 0.35, face: 'TESSA', look: 'TESSA', emo: 'sly', R: {k: 'phone', at: [-0.32, 0.02, 0.3]}, dur: 0.4},
+			{t: T('M02'), L: 'hips'}, // a hand on his hip: so we just sit in the dark...
 			{t: T('w:M02:stare'), look: 'SAM'},
 			{t: T('M02e'), L: 'rest'},
 			{t: tFlash + 0.12, look: 'PIP', face: 'PIP', R: {k: 'phone', at: 'PIP'}, emo: 'shock', lean: -0.12, dur: 0.3},
@@ -287,10 +299,18 @@ export const P1: PartData = {
 			{t: T('w:R02:key'), L: 'rest', look: 'JADA', emo: 'focus'},
 			{t: T('w:R02:nobody'), look: 'SAM', emo: 'angry'},
 			{t: T('M01'), look: 'MILO', emo: 'bored'},
-			{t: T('R03'), look: 'MILO', emo: 'bored'},
-			{t: T('R03') + 0.45, pos: DOOR_IN, look: 'MILO'},
-			// says it to Milo, then goes (out by the time the door shuts)
-			{t: T('w:R03:out') - 0.12, pos: DOOR_OUT, look: null},
+			// heads for the door while Milo jokes: to the latch side, clear of where the door swings
+			{t: T('M01') + 0.5, pos: RAY_LATCH, look: 'MILO'},
+			{t: T('R03'), face: 'MILO', look: 'MILO', emo: 'bored', dur: 0.45},
+			// "nobody delivers out here": turns, takes the knob and pulls the door open (the hand rides the knob)
+			{t: tPull - 0.4, face: knobAt(0), look: knobAt(0), R: {k: 'grab', at: knobAt(0)}, dur: 0.35},
+			...[0.11, 0.22, 0.32].map((dt): Key => ({t: tPull + dt - 0.11, R: {k: 'grab', at: knobAt(doorAng(tPull + dt))}, dur: 0.11})),
+			// lets go once it swings, then round the open door and out (out by the time the door shuts)
+			// the hand comes off the knob back toward him (out of the door's path), then down
+			{t: tLet, R: {k: 'reach', at: [-0.5, 0.98, 2.12], open: 0.7}, face: [-1.1, 0, 4.2], look: [-1.1, 1.5, 3.8], dur: 0.14},
+			{t: tLet + 0.14, R: 'rest', dur: 0.35},
+			{t: tLet, pos: [-0.95, 0, 2.5], dur: 0.6},
+			{t: tLet + 0.6, pos: DOOR_OUT, dur: 0.75},
 			{t: T('#door_shut') + 0.8, hide: true},
 		],
 		PIPD: [jump(0, [-0.68, 0, -3.15], {hide: true, face: 0, y: 0.28, L: 'rest', R: 'rest', emo: 'calm'}), {t: tCO4, hide: false}, {t: tCO5, hide: true}],
@@ -320,7 +340,7 @@ export const P1: PartData = {
 		{t: tCO4 - 0.05, k: 'seep', v: 0, d: 0.05},
 		{t: tTitle, k: 'fear', v: 0.1, d: 1},
 		// Uncle Ray goes out the front door
-		{t: T('R03') + 0.95, k: 'door.front', v: 1.35, d: 0.5},
+		{t: tPull, k: 'door.front', v: 1.35, d: DOOR_D},
 		{t: T('#door_shut') - 0.32, k: 'door.front', v: 0, d: 0.32},
 		// phone lights come on one by one
 		{t: T('#door_shut') + 1.45, k: 'phone.SAM', v: 1, d: 0.12},

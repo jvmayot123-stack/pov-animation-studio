@@ -1008,6 +1008,8 @@ TARGET = {'rain': -17, 'wind': -12, 'thunder': -3, 'door': -5, 'slam': -2, 'clic
           'splash': -3, 'bubble': -11, 'water': -13, 'hiss': -7, 'glitch': -9, 'static': -12, 'heart': -9, 'crash': -3, 'flare': -7,
           'truck': -10, 'hum': -14, 'buzz': -15, 'birds': -16, 'tick': -14, 'card': -3, 'bed': -15, 'musicbox': -11, 'pulse': -11,
           'thud': -1, 'jingle': -13, 'whisper': -12, 'phone': -10, 'scream': -6}
+# the voices on top: every SFX and the score 4 dB down, and no hit closer than 8 dB to the speech
+SFX_TRIM, SFX_CAP = 4, -8
 voice = voice / np.abs(voice).max() * 0.7
 w10 = SR // 10
 blocks = voice[:len(voice) // w10 * w10].reshape(-1, w10)
@@ -1024,12 +1026,13 @@ for name, evs in CATS.items():
     seg = m[lo:hi]
     nb = len(seg) // (w10 // 2) - 1
     loud = max(20 * np.log10(np.sqrt(np.mean(seg[j * (w10 // 2):j * (w10 // 2) + w10] ** 2)) + 1e-12) for j in range(max(1, nb)))
-    g = 10 ** ((sp_db + TARGET.get(name, -10) - loud) / 20)
+    tgt = min(TARGET.get(name, -10) - SFX_TRIM, SFX_CAP)
+    g = 10 ** ((sp_db + tgt - loud) / 20)
     for i0, x, gl, gr in evs:
         n = min(len(x), N - i0)
         Lc[i0:i0 + n] += x[:n] * gl * g
         Rc[i0:i0 + n] += x[:n] * gr * g
-    print(f'sfx {name:9s} {len(evs):4d} {loud - sp_db:+6.1f} dB -> {TARGET.get(name, -10):+d} dB')
+    print(f'sfx {name:9s} {len(evs):4d} {loud - sp_db:+6.1f} dB -> {tgt:+d} dB')
     del m
 n_out = int(DUR * SR)
 mix = np.stack([voice[:n_out] + Lc[:n_out], voice[:n_out] + Rc[:n_out]], 1)

@@ -26,8 +26,12 @@ export const TelCaps: React.FC = () => {
 	const ready = useFonts();
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
-	const st = ready ? capAt(frame / fps) : null;
-	if (!st) return <AbsoluteFill />;
+	return ready ? <CapsLayer t={frame / fps} /> : <AbsoluteFill />;
+};
+// the subtitle block alone (also drawn by the overlay layer)
+export const CapsLayer: React.FC<{t: number}> = ({t}) => {
+	const st = capAt(t);
+	if (!st) return null;
 	const {c, a, on} = st;
 	const s = styleOf(c.ln);
 	return (
