@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {useFrame, useThree} from '@react-three/fiber';
+import {getInputProps} from 'remotion';
 
 // ---------------------------------------------------------------------------
 // The long-form lens: the scene renders into an MSAA target, then one full-screen pass adds
@@ -67,7 +68,9 @@ void main(){
 export const Lens: React.FC<LensProps> = (pr) => {
 	const {gl, scene, camera} = useThree();
 	const res = useMemo(() => {
-		const rt = new THREE.WebGLRenderTarget(4, 4, {samples: 4, type: THREE.HalfFloatType, depthBuffer: true});
+		// MSAA samples: 4 by default; a render can pass --props '{"msaa":N}' (4K is already sharp, fewer samples render faster)
+		const ms = Number((getInputProps() as {msaa?: number}).msaa ?? 4);
+		const rt = new THREE.WebGLRenderTarget(4, 4, {samples: ms, type: THREE.HalfFloatType, depthBuffer: true});
 		const m = new THREE.ShaderMaterial({
 			vertexShader: VS,
 			fragmentShader: FS,

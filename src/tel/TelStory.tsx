@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, delayRender, continueRender, interpolate, Easing} from 'remotion';
+import {AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, delayRender, continueRender, interpolate, Easing, getInputProps} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
 import {TelScene} from './TelScene';
 import {T, plan} from './plan';
@@ -227,7 +227,7 @@ export const TelStory: React.FC<{still?: number; mute?: boolean}> = ({still, mut
 		<AbsoluteFill style={{background: '#000'}}>
 			{fontsReady ? (
 				<AbsoluteFill style={{filter: filt || undefined}}>
-					<ThreeCanvas width={width} height={height} shadows flat gl={{antialias: true, preserveDrawingBuffer: true}} camera={{fov: 50, near: 0.02, far: 160, position: [0, 1.2, 0]}}>
+					<ThreeCanvas width={width} height={height} shadows flat gl={{antialias: Number((getInputProps() as {aa?: number}).aa ?? 1) > 0, preserveDrawingBuffer: true}} camera={{fov: 50, near: 0.02, far: 160, position: [0, 1.2, 0]}}>
 						<TelScene t={sceneTime(t)} />
 					</ThreeCanvas>
 				</AbsoluteFill>
